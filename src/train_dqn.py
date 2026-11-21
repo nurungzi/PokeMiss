@@ -4,6 +4,8 @@
     python src/train_dqn.py                       # 고정 2팀, 8,000판 → models/dqn_latest.npz
     python src/train_dqn.py --team-pool --pretrain --battles 30000 --out models/dqn_v3.npz   # 다양한 팀 (밤새)
     python src/train_dqn.py --battles 2000 --out models/dqn_test.npz   # 짧게 확인
+    python src/train_dqn.py --team-pool --resume models/dqn_v3.npz --start 24000 --battles 30000 --out models/dqn_v3.npz
+                                                    # 중간에 멈춘 학습 이어서 하기
 
 --team-pool: data/teams/pool_train.json (1,800팀)에서 매번 양쪽 팀을 무작위로 뽑는다.
 --pretrain : 휴리스틱 봇이 둔 경기 2,000판을 시범 데이터로 모아 먼저 학습한 뒤(사전학습),
@@ -59,22 +61,6 @@ class NoisyHeuristic(HeuristicPlayer):
 SIMPLE, MAXBP = with_mega(SimpleHeuristicsPlayer), with_mega(MaxBasePowerPlayer)
 
 
-def pick_opponent(team, snapshot):
-    r = random.random()
-    kw = dict(battle_format=FORMAT, team=team, max_concurrent_battles=1)
-    if r < 0.25:
-        return "heuristic", NoisyHeuristic(**kw)
-    if r < 0.50:
-        return "simple", SIMPLE(**kw)
-    if r < 0.60:
-        return "maxbp", MAXBP(**kw)
-    if r < 0.70:
-        return "random", RandomPlayer(**kw)
-    if snapshot is not None:
-        return "self", DQNPlayer(net=snapshot, **kw)
-    return "heuristic", HeuristicPlayer(**kw)
-
-
 POOL_DIR = ROOT / "data" / "teams"
 
 
@@ -82,23 +68,76 @@ def load_pool(name):
     return json.loads((POOL_DIR / name).read_text(encoding="utf-8"))
 
 
-async def evaluate(net, n=100, eval_pool=None):
-    """poke-env 휴리스틱 봇 상대 승률. 팀 풀 모드면 학습에 안 쓴 팀으로 평가."""
-    wins = played = 0
-    if eval_pool:
-        for i in range(n // 10):
-            my, opp = random.choice(eval_pool), random.choice(eval_pool)
-            me = DQNPlayer(battle_format=FORMAT, team=my, net=net, max_concurrent_battles=10)
-            op = SIMPLE(battle_format=FORMAT, team=opp, max_concurrent_battles=10)
-            await me.battle_against(op, n_battles=10)
-            wins, played = wins + me.n_won_battles, played + me.n_finished_battles
+class Arena:
+    """학습·평가에 쓰는 봇들을 한 번만 만들어 두고 팀만 바꿔 가며 재사용한다.
+
+    (봇을 매번 새로 만들면 서버 접속이 계속 쌓여 수천 판 뒤에 접속 시간 초과가 난다)
+    """
+
+    def __init__(self, learner):
+        kw = dict(battle_format=FORMAT, max_concurrent_battles=1)
+        self.trainer = DQNPlayer(learner=learner, training=True, random_preview=0.3, **kw)
+        self.snapshot = QNetwork()
+        self.has_snapshot = False
+        self.opponents = {
+            "heuristic": NoisyHeuristic(**kw), "simple": SIMPLE(**kw), "maxbp": MAXBP(**kw),
+            "random": RandomPlayer(**kw), "self": DQNPlayer(net=self.snapshot, **kw),
+        }
+        ekw = dict(battle_format=FORMAT, max_concurrent_battles=10)
+        self.eval_me = DQNPlayer(net=learner.online, **ekw)
+        self.eval_op = SIMPLE(**ekw)
+
+    @staticmethod
+    async def _clean(*players):
+        """끝난 배틀 기록을 비워 메모리가 계속 늘지 않게 한다 (상대 쪽 종료 처리가 조금 늦을 수 있어 재시도)."""
+        for p in players:
+            for _ in range(50):
+                try:
+                    p.reset_battles()
+                    break
+                except EnvironmentError:
+                    await asyncio.sleep(0.1)
+            if hasattr(p, "decisions"):
+                p.decisions.clear()
+            if hasattr(p, "_last_was_switch"):
+                p._last_was_switch.clear()
+
+    def pick_opponent(self):
+        r = random.random()
+        if r < 0.25:
+            return self.opponents["heuristic"]
+        if r < 0.50:
+            return self.opponents["simple"]
+        if r < 0.60:
+            return self.opponents["maxbp"]
+        if r < 0.70:
+            return self.opponents["random"]
+        return self.opponents["self"] if self.has_snapshot else self.opponents["heuristic"]
+
+    async def play(self, my_team, opp_team, n, opponent=None):
+        opp = opponent or self.pick_opponent()
+        self.trainer.update_team(my_team)
+        opp.update_team(opp_team)
+        await self.trainer.battle_against(opp, n_battles=n)
+        await self._clean(self.trainer, opp)
+
+    def update_snapshot(self, net):
+        self.snapshot.copy_from(net)
+        self.has_snapshot = True
+
+    async def evaluate(self, n=100, eval_pool=None):
+        """poke-env 휴리스틱 봇 상대 승률 (탐험 없이). 팀 풀 모드면 학습에 안 쓴 팀으로 평가."""
+        pairs = ([(random.choice(eval_pool), random.choice(eval_pool)) for _ in range(n // 10)] if eval_pool
+                 else [(TEAM_A, TEAM_B), (TEAM_B, TEAM_A)])
+        per = 10 if eval_pool else n // 2
+        wins = played = 0
+        for my, opp in pairs:
+            self.eval_me.update_team(my)
+            self.eval_op.update_team(opp)
+            await self.eval_me.battle_against(self.eval_op, n_battles=per)
+            wins, played = wins + self.eval_me.n_won_battles, played + self.eval_me.n_finished_battles
+            await self._clean(self.eval_me, self.eval_op)
         return wins / max(1, played)
-    for my, opp in ((TEAM_A, TEAM_B), (TEAM_B, TEAM_A)):
-        me = DQNPlayer(battle_format=FORMAT, team=my, net=net, max_concurrent_battles=10)
-        op = SIMPLE(battle_format=FORMAT, team=opp, max_concurrent_battles=10)
-        await me.battle_against(op, n_battles=n // 2)
-        wins, played = wins + me.n_won_battles, played + me.n_finished_battles
-    return wins / max(1, played)
 
 
 async def main():
@@ -111,6 +150,10 @@ async def main():
     ap.add_argument("--pretrain", action="store_true", help="휴리스틱 시범 데이터로 사전학습")
     ap.add_argument("--demo-battles", type=int, default=2000)
     ap.add_argument("--pretrain-updates", type=int, default=20000)
+    ap.add_argument("--resume", default="", help="저장된 모델에서 이어서 강화학습 (사전학습 건너뜀)")
+    ap.add_argument("--start", type=int, default=0, help="--resume 시 이미 학습한 판수 (탐험 비율 계산용)")
+    ap.add_argument("--demo-decay", type=float, default=0.0,
+                    help="강화학습 중 시범 데이터 비중을 이 비율 지점까지 0으로 줄임 (예: 0.5 = 절반 지점). 0이면 유지")
     args = ap.parse_args()
     train_pool = load_pool("pool_train.json") if args.team_pool else None
     eval_pool = load_pool("pool_eval.json") if args.team_pool else None
@@ -118,50 +161,53 @@ async def main():
     np.random.seed(args.seed)
 
     learner = DQNLearner(seed=args.seed)
-    snapshot = None
-    done, t0 = 0, time.time()
+    if args.resume:
+        loaded = QNetwork.load(args.resume)
+        learner.online.copy_from(loaded)
+        learner.target.copy_from(loaded)
+        print(f"이어서 학습: {args.resume} ({args.start}판부터)", flush=True)
+    arena = Arena(learner)
+    done, t0 = args.start, time.time()
 
     def teams():
         if train_pool:
             return random.choice(train_pool), random.choice(train_pool)
         return (TEAM_A, TEAM_B) if random.random() < 0.5 else (TEAM_B, TEAM_A)
 
-    if args.pretrain:
+    if args.pretrain and not args.resume:
         print(f"[1/3] 휴리스틱 시범 경기 {args.demo_battles}판 수집 중...", flush=True)
         demo_done = 0
+        arena.trainer.demo_mode = True
         while demo_done < args.demo_battles:
             my_team, opp_team = teams()
-            me = DQNPlayer(battle_format=FORMAT, team=my_team, learner=learner, training=True,
-                           demo_mode=True, random_preview=0.3, max_concurrent_battles=1)
-            _, opp = pick_opponent(opp_team, None)
-            await me.battle_against(opp, n_battles=args.chunk)
+            await arena.play(my_team, opp_team, args.chunk)
             demo_done += args.chunk
+        arena.trainer.demo_mode = False
         print(f"  시범 데이터 {learner.demo.n}개 ({time.time() - t0:.0f}초)", flush=True)
         print(f"[2/3] 사전학습 {args.pretrain_updates}회...", flush=True)
         learner.pretrain(args.pretrain_updates, log_every=args.pretrain_updates // 4)
-        wr = await evaluate(learner.online, 100, eval_pool)
+        wr = await arena.evaluate(100, eval_pool)
         print(f"  사전학습 후 평가: poke-env 휴리스틱 상대 {wr:.0%}{' (새 팀)' if eval_pool else ''}", flush=True)
         learner.online.save(args.out.replace(".npz", "_pretrain.npz"), {"stage": "pretrain", "eval_vs_simple": wr})
         print("[3/3] 강화학습...", flush=True)
     report_every = max(args.chunk, args.battles // 10)
-    next_report = report_every
+    next_report = (done // report_every + 1) * report_every
     while done < args.battles:
         if args.pretrain:
             eps = max(0.05, 0.2 - 0.15 * done / (0.3 * args.battles))
+            if args.demo_decay > 0:
+                learner.demo_weight = max(0.0, 1.0 - done / (args.demo_decay * args.battles))
         else:
             eps = max(0.05, 1.0 - done / (0.4 * args.battles))
         my_team, opp_team = teams()
-        me = DQNPlayer(battle_format=FORMAT, team=my_team, learner=learner, training=True,
-                       epsilon=eps, random_preview=0.3, max_concurrent_battles=1)
-        _, opp = pick_opponent(opp_team, snapshot)
-        await me.battle_against(opp, n_battles=args.chunk)
+        arena.trainer.epsilon = eps
+        await arena.play(my_team, opp_team, args.chunk)
         done += args.chunk
         if done % 1000 < args.chunk:
-            snapshot = QNetwork()
-            snapshot.copy_from(learner.online)
+            arena.update_snapshot(learner.online)
         if done >= next_report:
             next_report += report_every
-            wr = await evaluate(learner.online, 100, eval_pool)
+            wr = await arena.evaluate(100, eval_pool)
             loss = np.mean(learner.losses[-500:]) if learner.losses else float("nan")
             print(f"{done:>6}판  epsilon {eps:.2f}  업데이트 {learner.updates:>6}  loss {loss:.4f}  "
                   f"평가: poke-env 휴리스틱 상대 {wr:.0%}{' (새 팀)' if eval_pool else ''}  ({time.time() - t0:.0f}초)", flush=True)

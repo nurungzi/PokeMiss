@@ -307,6 +307,8 @@ class _Parser:
             hp, st, fnt = _hp(a[1])
             if hp is not None:
                 m.hp = hp
+                if hp > 0 and m.fainted:   # 부활(Revival Blessing 등)
+                    m.fainted = False
             if st:
                 m.status = st
             self._reveal_from(a[2:], a[0])

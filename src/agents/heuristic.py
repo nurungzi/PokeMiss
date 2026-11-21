@@ -49,6 +49,9 @@ REPRESENTATIVE_MOVES = {
 SELF_DROP_MOVES = {"overheat", "dracometeor", "leafstorm", "closecombat", "superpower", "makeitrain",
                    "fleurcannon", "psychoboost", "vcreate", "headlongrush", "armorcannon"}
 HAZARDS = {"stealthrock": 32, "spikes": 22, "toxicspikes": 20, "stickyweb": 25}
+SUCKER_MOVES = {"suckerpunch", "thunderclap"}
+# 휴리스틱 규칙이 점수를 매길 수 있는 변화기 (그 밖의 변화기는 평가 모델이 효과를 충분히 반영하지 못함)
+MODELED_STATUS_EXTRA = {"yawn"}
 
 
 @dataclass
@@ -73,6 +76,11 @@ class HeuristicBrain:
         move = self.data.moves.get(move_id)
         if not move or move["category"] == "Status":
             return 0.0, 0.0
+        if move.get("ohko"):   # 일격기: 맞으면 기절, 명중률이 낮다 (타입 면역·레벨 차이는 반영)
+            immune = self.data.effectiveness(move["type"], defender.types) == 0 or \
+                (move_id == "sheercold" and "Ice" in defender.types) or defender.ability_id == "sturdy"
+            acc = (move.get("accuracy") or 30) / 100
+            return (0.0, 0.0) if immune else (defender.hp * acc, acc)
         res = calc_damage(attacker, defender, move_id, fld)
         if not res.rolls:
             return 0.0, 0.0
@@ -105,6 +113,14 @@ class HeuristicBrain:
             if (ko, dmg) > (best[1], best[0]):
                 best = (dmg, ko, m)
         return best
+
+    def p_opponent_attacks(self, opp_known_moves: list[str]) -> float:
+        """상대가 이번 턴에 공격기를 쓸 확률 추정 (드러난 기술 중 공격기 비율, 모르면 70%)."""
+        known = [m for m in opp_known_moves if m in self.data.moves]
+        if len(known) < 2:
+            return 0.7
+        attacks = sum(1 for m in known if self.data.moves[m]["category"] != "Status")
+        return max(0.2, attacks / len(known))
 
     # ---------------- 행동 순서 ----------------
     def p_opponent_first(self, me: Mon, opp: Mon, move_priority: int, opp_priority: int = 0,
@@ -153,6 +169,8 @@ class HeuristicBrain:
                 score *= 1 - 0.8 * p_first * threat_ko    # 먼저 맞고 쓰러지면 기술이 안 나감
                 acc = 100 if move.get("accuracy") is None else move["accuracy"]
                 score += 0.02 * acc                        # 동점이면 명중률 높은 기술
+                if mid in SUCKER_MOVES:                    # 상대가 공격기를 쓸 때만 성공
+                    score *= self.p_opponent_attacks(opp_known_moves)
                 if move["priority"] > 0 and ko > 0.5:
                     score += 5                             # 마무리는 선공기로
                 if "charge" in move.get("flags", []):     # 모으는 턴이 필요한 기술 (날씨로 바로 쓰는 경우 제외)
@@ -200,6 +218,8 @@ class HeuristicBrain:
             if status == "slp":
                 return 55.0
             return 0.0
+        if mid == "yawn" and not opp.status and opp.ability_id not in {"insomnia", "vitalspirit", "comatose", "sweetveil"}:
+            return 40.0 if opp.hp / max(1, opp.max_hp) > 0.4 else 15.0
         if mid in HAZARDS and turn <= 3 and opp_alive >= 2:
             return float(HAZARDS[mid])
         return 0.0

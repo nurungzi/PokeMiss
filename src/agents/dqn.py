@@ -12,8 +12,9 @@
 - 탐험: epsilon 확률로 (반은 휴리스틱 봇의 선택, 반은 무작위). 좋은 경험이 초반부터 쌓여 학습이 빨라진다
 - 보상: 승리 +1 / 패배 -1, 상대 기절 +0.1 / 내 기절 -0.1
 - 휴리스틱 사전학습 (DQfD 방식): 먼저 휴리스틱 봇이 둔 경기를 '시범'으로 모아, 시범 행동의 Q값이
-  다른 행동보다 최소 margin만큼 크도록 학습한다(큰 마진 손실). 강화학습 중에도 시범 데이터를 계속
-  섞어서 휴리스틱 수준 밑으로 무너지지 않게 한다.
+  다른 행동보다 최소 margin만큼 크도록 학습한다(큰 마진 손실). 강화학습 초반에는 시범 데이터를 섞어
+  휴리스틱 수준 밑으로 무너지지 않게 하고, 점점 비중(demo_weight)을 줄여 0으로 만든다.
+  → 마진 손실 때문에 시범에 없던 행동의 Q값이 지나치게 낮아지는 문제(실수 점수 과장)를 강화학습이 바로잡는다.
 - Q값 = 그 행동을 했을 때 기대되는 최종 보상 → 복기 평가에서 Q(최선) - Q(내 선택)이 실수 점수
 """
 from __future__ import annotations
@@ -166,7 +167,7 @@ class DQNLearner:
         self.steps += 1
         if self.buffer.n >= self.warmup and self.steps % self.train_every == 0:
             self.train_step()
-            if self.demo.n >= self.batch:       # 강화학습 중에도 시범 데이터를 섞는다
+            if self.demo.n >= self.batch and self.demo_weight > 0:   # 강화학습 중에도 시범 데이터를 섞는다
                 self.train_step(demo=True)
 
     def _td_grad(self, q, a, r, s2, m2, d):
