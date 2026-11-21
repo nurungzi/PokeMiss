@@ -20,6 +20,7 @@ data/raw/*
 !data/raw/.gitkeep
 models/*
 !models/.gitkeep
+!models/dqn_v1.npz
 *.zip
 
 # --- 학습 로그 ---

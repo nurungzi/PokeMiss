@@ -1,0 +1,49 @@
+{
+ "agent": "dqn",
+ "model": "models\\dqn_v2.npz",
+ "format": "gen9championsbssregmc",
+ "teams": "TEAM_A/TEAM_B",
+ "date": "2026-11-21T19:05:51",
+ "results": [
+  {
+   "opponent": "heuristic",
+   "battles": 200,
+   "wins": 195,
+   "win_rate": 0.975,
+   "ci95": [
+    0.943,
+    0.989
+   ]
+  },
+  {
+   "opponent": "simple",
+   "battles": 200,
+   "wins": 158,
+   "win_rate": 0.79,
+   "ci95": [
+    0.728,
+    0.841
+   ]
+  },
+  {
+   "opponent": "maxbp",
+   "battles": 200,
+   "wins": 197,
+   "win_rate": 0.985,
+   "ci95": [
+    0.957,
+    0.995
+   ]
+  },
+  {
+   "opponent": "random",
+   "battles": 200,
+   "wins": 184,
+   "win_rate": 0.92,
+   "ci95": [
+    0.874,
+    0.95
+   ]
+  }
+ ]
+}
