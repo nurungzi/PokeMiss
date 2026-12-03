@@ -39,3 +39,7 @@ node_modules/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# 사용자 기록 (이 PC에만 저장)
+data/user/
+.streamlit/config.toml

@@ -55,6 +55,8 @@ class TurnReview:
     confidence: str               # 보통 / 낮음
     reasons: list = field(default_factory=list)
     luck: list = field(default_factory=list)
+    severity_label: str = ""      # 결정적인 실수 / 아쉬운 선택 / ""
+    mistake_type: str = ""        # 실수 유형 (불리한 상성에서 교체하지 않음 등)
 
 
 @dataclass
@@ -203,6 +205,45 @@ class Reviewer:
             out.append("교체하는 대신 그대로 공격하는 편이 나았다고 평가했어요.")
         return out
 
+    def _mistake_type(self, view, chosen: int, best: int, threat) -> str:
+        """실수 유형 분류 (홈·이전 게임 화면의 '자주 나온 실수 유형' 통계에 쓰임)."""
+        data = _data()
+        t_dmg, t_ko, _ = threat
+        if chosen < 8 and best >= 8:
+            return "불리한 상성에서 교체하지 않음" if t_ko >= 0.3 else "교체 타이밍 놓침"
+        if chosen >= 8 and best < 8:
+            return "불필요한 교체"
+        if chosen >= 8 and best >= 8:
+            return "교체 대상 선택"
+        cm, bm = move_slots(view)[chosen % 4], move_slots(view)[best % 4]
+        if best >= 4 and chosen < 4 and cm is not None and bm is not None and cm.id == bm.id:
+            return "메가진화 미사용"
+        cmv = data.moves.get(to_id(cm.id), {}) if cm is not None else {}
+        bmv = data.moves.get(to_id(bm.id), {}) if bm is not None else {}
+        opp = view.opponent_active_pokemon
+        try:
+            from agents.adapter import opponent_mon as _om
+            opp_mon = _om(opp, data)
+        except Exception:
+            opp_mon = None
+        if cmv.get("category") == "Status" and (cmv.get("boosts") or cmv.get("selfBoost")) and t_ko >= 0.3:
+            return "위험한 상황에서 랭크업"
+        if bmv.get("category") == "Status" and (bmv.get("boosts") or bmv.get("selfBoost")):
+            return "랭크업 기회 놓침"
+        if opp_mon is not None and cmv and cmv.get("category") != "Status":
+            eff = data.effectiveness(cmv["type"], opp_mon.types)
+            if eff < 1 and not cmv.get("ohko"):
+                return "효과가 낮은 기술 사용"
+        if opp_mon is not None and bmv and bmv.get("category") != "Status":
+            try:
+                me = own_mon(view.active_pokemon, data, as_mega=best >= 4)
+                _, ko = self.brain.expected_damage(me, opp_mon, to_id(bm.id), field_for(view, True))
+                if ko >= 0.5:
+                    return "마무리 기회 놓침"
+            except Exception:
+                pass
+        return "더 나은 기술 선택 가능"
+
     @staticmethod
     def _luck(events, side: str) -> list[str]:
         foe = "p2" if side == "p1" else "p1"
@@ -222,7 +263,9 @@ class Reviewer:
         return out
 
     # ---------------- 한 판 평가 ----------------
-    def review(self, source, side: Optional[str] = None, player: Optional[str] = None) -> BattleReview:
+    def review(self, source, side: Optional[str] = None, player: Optional[str] = None,
+               own_sets: Optional[dict] = None) -> BattleReview:
+        """own_sets: 수동 입력 경기처럼 내 파티를 정확히 알 때 (replay_view.ReplayViewBuilder 참고)"""
         battle = parse_log(source)
         if side is None:
             if player:
@@ -232,7 +275,7 @@ class Reviewer:
             else:
                 side = "p1"
         foe = "p2" if side == "p1" else "p1"
-        builder = ReplayViewBuilder(battle)
+        builder = ReplayViewBuilder(battle, own_sets=own_sets)
         turns: list[TurnReview] = []
         for t in battle.turns:
             view = builder.build(t, side)
@@ -281,6 +324,8 @@ class Reviewer:
             except Exception:
                 pass
             reasons = self._reasons(view, a, h_pick, threat) if verdict in ("실수", "검토") else []
+            mtype = self._mistake_type(view, a, h_pick, threat) if verdict in ("실수", "검토") else ""
+            sev_label = {"실수": "결정적인 실수", "검토": "아쉬운 선택"}.get(verdict, "")
             if unmodeled and verdict == "검토":
                 reasons.append(f"{unmodeled}의 효과(상대 행동 유도·시간 벌기 등)는 평가 모델이 충분히 반영하지 못해서 "
                                f"실수로 단정하지 않았어요.")
@@ -290,6 +335,7 @@ class Reviewer:
                 chosen=_action_label(view, a), recommended=_action_label(view, h_pick),
                 dqn_pick=_action_label(view, d_pick), verdict=verdict, severity=round(max(0.0, gap), 3),
                 confidence="낮음" if (switch_related or unmodeled) else "보통", reasons=reasons, luck=self._luck(t.events, side),
+                severity_label=sev_label, mistake_type=mtype,
             ))
         mistakes = sorted([x for x in turns if x.verdict == "실수"], key=lambda x: -x.severity)[:3]
         counts = Counter(x.verdict for x in turns)
@@ -301,6 +347,7 @@ class Reviewer:
             player=battle.players.get(side, ""), side=side, opponent=battle.players.get(foe, ""), result=result,
             format=battle.format, turns=turns, top_mistakes=mistakes, summary=summary,
             stats={"평가한 턴": len(turns), **{k: counts.get(k, 0) for k in ("좋음", "무난", "검토", "실수")},
+                   "실수 유형": dict(Counter(x.mistake_type for x in turns if x.verdict == "실수" and x.mistake_type)),
                    "불리한 운 요소": luck_against, "실수 기준값": round(self.threshold, 3), "모델": self.model_name},
         )
 

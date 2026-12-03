@@ -24,6 +24,7 @@ if str(SRC) not in sys.path:
 sys.path.insert(0, str(SRC / "parser"))
 
 from agents.adapter import assumed_sp  # noqa: E402
+from showdown_log import MonState  # noqa: E402
 from env.champions_calc import ChampionsData, calc_stats, default_data, to_id  # noqa: E402
 from env.state import bench_slots, move_slots  # noqa: E402
 from showdown_log import ParsedBattle, TurnRecord  # noqa: E402
@@ -92,9 +93,12 @@ def _species_key(name: str, data: ChampionsData) -> Optional[str]:
 
 
 class ReplayViewBuilder:
-    def __init__(self, battle: ParsedBattle, data: Optional[ChampionsData] = None):
+    def __init__(self, battle: ParsedBattle, data: Optional[ChampionsData] = None, own_sets: Optional[dict] = None):
+        """own_sets: 수동 입력처럼 내 파티를 정확히 알 때 {side: {"picks": [종 이름...], "sets": {기본 종 ID: 세트}}}
+        세트 = {"moves": [기술 이름 4개], "item": 도구, "ability": 특성, "sp": 능력 포인트, "nature": 성격}"""
         self.b = battle
         self.data = data or default_data()
+        self.own_sets = own_sets or {}
         # 경기 전체에서 드러난 정보 (사후 정보)
         self.final = {}
         for side in ("p1", "p2"):
@@ -109,24 +113,36 @@ class ReplayViewBuilder:
         st = self.final[side]
         return st.mons.get(key) if st else None
 
+    def _known_set(self, side: str, base_sid: str) -> Optional[dict]:
+        return (self.own_sets.get(side) or {}).get("sets", {}).get(base_sid)
+
     def _mon(self, side: str, key: str, ms, me_side: bool) -> Optional[ViewMon]:
         sid = _species_key(ms.species, self.data)
         if sid is None:
             return None
         sd = self.data.species[sid]
         base_sid = _species_key(ms.base_species, self.data) or sid
-        stats = calc_stats(sid, assumed_sp(sid, self.data), "serious", self.data)
+        known = self._known_set(side, base_sid) if me_side else None
+        if known:
+            stats = calc_stats(sid, known.get("sp") or {}, known.get("nature") or "serious", self.data)
+        else:
+            stats = calc_stats(sid, assumed_sp(sid, self.data), "serious", self.data)
         fin = self._final_mon(side, key)
-        if me_side and fin is not None:
+        if known:
+            move_names = list(known.get("moves") or [])[:4]
+        elif me_side and fin is not None:
             move_names = list(fin.moves)[:4]
         else:
             move_names = list(ms.moves)[:4]
         item = ms.item
+        if item is None and known:
+            item = known.get("item") or ""
         if item is None and me_side and fin is not None and fin.item:
             item = fin.item
         if item is None and ms.mega and fin is not None:
             item = fin.item
-        ability = ms.ability or (fin.ability if (me_side and fin is not None) else None)
+        ability = ms.ability or (known.get("ability") if known else None) or \
+            (fin.ability if (me_side and fin is not None) else None)
         hp_frac = 0.0 if ms.fainted else ms.hp
         return ViewMon(
             species=sid, base_species=base_sid, base_stats=dict(sd["baseStats"]),
@@ -145,8 +161,13 @@ class ReplayViewBuilder:
         # 내 팀: 경기 전체에서 등장한 포켓몬 (등장 순서)
         final_me = self.final[side]
         team = {}
-        for key in (final_me.mons.keys() if final_me else []):
-            ms = me_state.mons.get(key) or final_me.mons[key]
+        keys = list(final_me.mons.keys()) if final_me else []
+        picks = (self.own_sets.get(side) or {}).get("picks") or []
+        for name in picks:                      # 아직 등장하지 않은 선출 포켓몬도 교체 후보로
+            if name not in keys and name not in me_state.mons:
+                keys.append(name)
+        for key in keys:
+            ms = me_state.mons.get(key) or (final_me.mons.get(key) if final_me else None) or MonState(key, key)
             v = self._mon(side, key, ms, me_side=True)
             if v is None:
                 return None
@@ -164,8 +185,10 @@ class ReplayViewBuilder:
         if me is None or opp is None or me.fainted:
             return None
         my_active_state = me_state.mons[me_state.active]
+        known_active = self._known_set(side, _species_key(my_active_state.base_species, self.data) or "")
+        has_stone = bool(known_active and self.data.items.get(to_id(known_active.get("item")), {}).get("megaStone"))
         can_mega = (not me_state.mega_used and not my_active_state.mega
-                    and my_active_state.base_species in self.mega_mons[side])
+                    and (my_active_state.base_species in self.mega_mons[side] or has_stone))
         if can_mega and me.item is None:
             return None
         weather = {}
