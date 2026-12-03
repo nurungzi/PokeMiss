@@ -21,10 +21,11 @@ data/raw/*
 models/*
 !models/.gitkeep
 !models/dqn_v1.npz
+!models/dqn_v3.npz
 *.zip
 
 # --- 학습 로그 ---
-logs/
+/logs/
 runs/
 tensorboard/
 wandb/
