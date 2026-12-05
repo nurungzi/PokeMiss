@@ -35,9 +35,12 @@ const ITEM_POOL = ['Life Orb', 'Focus Sash', 'Sitrus Berry', 'Leftovers', 'Lum B
 function fix(team) {
 	const used = new Set();
 	for (const s of team) {
+		// 색·무늬만 다른 폼(Vivillon-Ocean, Florges-White 등)은 기본 폼으로 (학습 데이터에는 기본 폼만 있음)
+		if (dex.species.get(s.species).isCosmeticForme) s.species = dex.species.get(s.species).baseSpecies;
 		const sp = dex.species.get(s.species);
 		const item = dex.items.get(s.item);
-		if (item.megaStone || !used.has(item.id)) {
+		// 도구 없는 포켓몬은 poke-env가 팀 텍스트를 잘못 읽으므로("Emolga (F)" → emolgaf) 항상 도구를 채운다
+		if (item.exists && (item.megaStone || !used.has(item.id))) {
 			used.add(item.id);
 		} else {
 			const free = ITEM_POOL.filter(i => !used.has(dex.items.get(i).id));
