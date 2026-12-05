@@ -106,7 +106,16 @@ def render():
     st.markdown("<div class='pm-h2' style='margin-top:8px'>턴별 타임라인</div>", unsafe_allow_html=True)
     rows = []
     thr = r["stats"].get("실수 기준값", 0.93)
-    for t in turns:
+    reviewed = {t["turn"]: t for t in turns}
+    for rec in game["turns"]:
+        if rec["turn"] not in reviewed:   # 평가하지 않은 턴도 타임라인에 보여 준다
+            my = rec.get("my") or {}
+            why = ("행동 못 함 (반동·기절·풀죽음 등)" if my.get("kind") in (None, "none")
+                   else "평가 모델이 판단할 수 없는 상황")
+            rows.append(f"<tr><td><b>{rec['turn']}턴</b></td><td class='pm-sub'>{why}</td><td class='pm-sub'>-</td>"
+                        f"<td class='pm-sub'>평가 제외</td></tr>")
+            continue
+        t = reviewed[rec["turn"]]
         same = t["verdict"] in ("좋음", "무난")
         color = ORANGE if t["verdict"] == "실수" else (ORANGE_SOFT if t["verdict"] == "검토" else NAVY_SOFT)
         bg = ROW_HIT if t["verdict"] == "실수" else CARD

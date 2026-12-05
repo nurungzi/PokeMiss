@@ -264,7 +264,8 @@
  "greninjite": {
   "name": "Greninjite",
   "megaStone": {
-   "Greninja": "Greninja-Mega"
+   "Greninja": "Greninja-Mega",
+   "Greninja-Bond": "Greninja-Mega"
   }
  },
  "gyaradosite": {
@@ -277,6 +278,12 @@
   "name": "Hawluchanite",
   "megaStone": {
    "Hawlucha": "Hawlucha-Mega"
+  }
+ },
+ "heatranite": {
+  "name": "Heatranite",
+  "megaStone": {
+   "Heatran": "Heatran-Mega"
   }
  },
  "heracronite": {
@@ -295,6 +302,18 @@
   "name": "Kangaskhanite",
   "megaStone": {
    "Kangaskhan": "Kangaskhan-Mega"
+  }
+ },
+ "latiasite": {
+  "name": "Latiasite",
+  "megaStone": {
+   "Latias": "Latias-Mega"
+  }
+ },
+ "latiosite": {
+  "name": "Latiosite",
+  "megaStone": {
+   "Latios": "Latios-Mega"
   }
  },
  "leek": {
@@ -480,6 +499,14 @@
    "Swampert": "Swampert-Mega"
   }
  },
+ "tatsugirinite": {
+  "name": "Tatsugirinite",
+  "megaStone": {
+   "Tatsugiri": "Tatsugiri-Curly-Mega",
+   "Tatsugiri-Droopy": "Tatsugiri-Droopy-Mega",
+   "Tatsugiri-Stretchy": "Tatsugiri-Stretchy-Mega"
+  }
+ },
  "tyranitarite": {
   "name": "Tyranitarite",
   "megaStone": {
@@ -498,12 +525,20 @@
    "Victreebel": "Victreebel-Mega"
   }
  },
+ "adrenalineorb": {
+  "name": "Adrenaline Orb",
+  "megaStone": null
+ },
  "airballoon": {
   "name": "Air Balloon",
   "megaStone": null
  },
  "aspearberry": {
   "name": "Aspear Berry",
+  "megaStone": null
+ },
+ "assaultvest": {
+  "name": "Assault Vest",
   "megaStone": null
  },
  "babiriberry": {
@@ -550,8 +585,16 @@
   "name": "Chilan Berry",
   "megaStone": null
  },
+ "choiceband": {
+  "name": "Choice Band",
+  "megaStone": null
+ },
  "choicescarf": {
   "name": "Choice Scarf",
+  "megaStone": null
+ },
+ "choicespecs": {
+  "name": "Choice Specs",
   "megaStone": null
  },
  "chopleberry": {
@@ -584,6 +627,10 @@
  },
  "fairyfeather": {
   "name": "Fairy Feather",
+  "megaStone": null
+ },
+ "flameorb": {
+  "name": "Flame Orb",
   "megaStone": null
  },
  "focusband": {
@@ -672,6 +719,10 @@
  },
  "miracleseed": {
   "name": "Miracle Seed",
+  "megaStone": null
+ },
+ "mirrorherb": {
+  "name": "Mirror Herb",
   "megaStone": null
  },
  "mistyseed": {
@@ -798,12 +849,20 @@
   "name": "Terrain Extender",
   "megaStone": null
  },
+ "toxicorb": {
+  "name": "Toxic Orb",
+  "megaStone": null
+ },
  "twistedspoon": {
   "name": "Twisted Spoon",
   "megaStone": null
  },
  "wacanberry": {
   "name": "Wacan Berry",
+  "megaStone": null
+ },
+ "weaknesspolicy": {
+  "name": "Weakness Policy",
   "megaStone": null
  },
  "whiteherb": {

@@ -4,9 +4,12 @@
  * Showdown 챔피언스 랜덤 배틀 세트(포켓몬별 역할형 기술 구성)로 팀을 만들고,
  * BSS 규칙에 맞게 다듬은 뒤(레벨 50, 도구 중복 제거, 능력 포인트 배분) 규칙 검사기를 통과한 팀만 저장한다.
  *
+ * 포맷은 data/processed/champions/meta.json(현재 레귤레이션)을 따른다.
+ * data/teams/reg<코드>/extra_sets.json이 있으면(tools/make_reg_sets.py) 그 세트도 섞는다.
+ *
  * 사용법 (project 폴더, Showdown을 한 번 이상 실행해서 dist 폴더가 있어야 함):
  *   node tools/make_team_pool.js 2000
- *   → data/teams/pool_train.json (90%), pool_eval.json (10%)
+ *   → data/teams/reg<코드>/pool_train.json (90%), pool_eval.json (10%)   예: data/teams/regmd/
  */
 'use strict';
 const fs = require('fs');
@@ -17,7 +20,12 @@ const {Dex, Teams, TeamValidator} = require(path.join(PS, 'dist', 'sim'));
 const GenMod = require(path.join(PS, 'dist', 'data', 'random-battles', 'champions', 'teams'));
 const Gen = GenMod.default || GenMod.RandomChampionsTeams;
 
-const FORMAT = 'gen9championsbssregmc';
+const META = JSON.parse(fs.readFileSync(path.resolve('data', 'processed', 'champions', 'meta.json'), 'utf8'));
+const FORMAT = META.formatId;                                  // 예: gen9championsbssregmd
+const REG = (META.format.match(/Reg ([A-Z])-([A-Z])/) || []).slice(1).join('').toLowerCase();   // 예: md
+const OUT_DIR = path.resolve('data', 'teams', `reg${REG}`);
+const EXTRA = path.join(OUT_DIR, 'extra_sets.json');
+const extraSets = fs.existsSync(EXTRA) ? JSON.parse(fs.readFileSync(EXTRA, 'utf8')) : {};
 const dex = Dex.mod('champions');
 const validator = TeamValidator.get(FORMAT);
 const ITEM_POOL = ['Life Orb', 'Focus Sash', 'Sitrus Berry', 'Leftovers', 'Lum Berry', 'Rocky Helmet', 'Expert Belt',
@@ -61,13 +69,17 @@ const pool = [];
 let tries = 0;
 while (pool.length < N && tries < N * 3) {
 	tries++;
-	const team = fix(new Gen('gen9championsrandombattle', null).getTeam());
+	// 시드를 직접 넣어 매번 다른 팀을 만든다 (gen5 형식 시드는 어떤 환경에서도 동작)
+	const seed = 'gen5,' + Array.from({length: 4}, () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0')).join('');
+	const gen = new Gen('gen9championsrandombattle', seed);
+	if (Object.keys(extraSets).length) gen.randomSets = {...gen.randomSets, ...extraSets};
+	const team = fix(gen.getTeam());
 	if (!validator.validateTeam(team)) pool.push(Teams.export(team));
 }
 pool.sort(() => Math.random() - 0.5);
 const cut = Math.floor(pool.length * 0.9);
-const out = path.resolve('data', 'teams');
+const out = OUT_DIR;
 fs.mkdirSync(out, {recursive: true});
 fs.writeFileSync(path.join(out, 'pool_train.json'), JSON.stringify(pool.slice(0, cut)));
 fs.writeFileSync(path.join(out, 'pool_eval.json'), JSON.stringify(pool.slice(cut)));
-console.log(`팀 ${pool.length}개 생성 (시도 ${tries}) → 학습 ${cut} / 평가 ${pool.length - cut}`);
+console.log(`[${META.format}] 팀 ${pool.length}개 생성 (시도 ${tries}) → 학습 ${cut} / 평가 ${pool.length - cut} → ${out}`);

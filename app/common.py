@@ -20,7 +20,7 @@ from env.champions_calc import default_data, to_id  # noqa: E402
 
 USER_DIR = ROOT / "data" / "user"
 GAMES_DIR = USER_DIR / "games"
-REGULATION = "Reg M-C"
+from env.regulation import REG_LABEL as REGULATION  # noqa: E402
 
 # 디자인 토큰 (UI 데모 기준) — 라이트/다크 팔레트를 CSS 변수로 두고, 화면 코드는 var(--pm-…)만 쓴다
 PALETTES = {
@@ -96,7 +96,7 @@ html, body, [class*="css"], .stMarkdown, .stButton button, input, textarea, sele
 .stApp {{ background: {BG}; color: {INK}; }}
 .stApp [data-testid="stWidgetLabel"] p, .stApp label, .stApp .stMarkdown p, .stApp .stCaption {{ color: {INK}; }}
 .stApp [data-testid="stCaptionContainer"] {{ color: {SUB}; }}
-.block-container {{ padding-top: 4.2rem; max-width: 1180px; }}
+.block-container, [data-testid="stMainBlockContainer"] {{ padding-top: 4.2rem !important; max-width: 1180px; }}
 section[data-testid="stSidebar"] {{ background: {CARD}; border-right: 1px solid {LINE}; }}
 .pm-logo {{ font-weight: 700; font-size: 1.45rem; color: {INK}; letter-spacing: -0.02em; }}
 .pm-logo b {{ color: {NAVY}; }}

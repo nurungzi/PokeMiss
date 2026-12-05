@@ -35,10 +35,12 @@ from showdown_log import parse_log  # noqa: E402
 ACTION_NAMES = [f"기술{i + 1}" for i in range(4)] + [f"메가+기술{i + 1}" for i in range(4)] + ["교체1", "교체2"]
 
 
-def collect_decisions(replay_dir: Path, min_rating: int, max_per_player: int, data=None):
+def collect_decisions(replay_dir: Path, min_rating: int, max_per_player: int, data=None, formats=None):
     """리플레이 → (재구성 전투, 실제 선택, 메타정보) 목록."""
     decisions, per_player_games, skipped = [], defaultdict(int), defaultdict(int)
     files = sorted(replay_dir.glob("*.json"))
+    if formats:   # 예: Reg M-D 리플레이만 (gen9championsbssregmd)
+        files = [f for f in files if json.loads(f.read_text(encoding="utf-8")).get("formatid") in formats]
     for f in files:
         battle = parse_log(f)
         builder = ReplayViewBuilder(battle, data)
@@ -76,9 +78,11 @@ def main():
     ap.add_argument("--min-rating", type=int, default=0, help="이 레이팅 미만인 플레이어 쪽은 제외")
     ap.add_argument("--max-per-player", type=int, default=10, help="한 플레이어당 최대 판수 (0 = 제한 없음)")
     ap.add_argument("--percentile", type=float, default=90.0)
+    ap.add_argument("--formats", default="", help="이 포맷의 리플레이만 (쉼표로 구분, 예: gen9championsbssregmd). 비우면 전부")
     args = ap.parse_args()
 
-    decisions, skipped, n_files = collect_decisions(Path(args.replays), args.min_rating, args.max_per_player)
+    decisions, skipped, n_files = collect_decisions(Path(args.replays), args.min_rating, args.max_per_player,
+                                                  formats={x.strip() for x in args.formats.split(",") if x.strip()})
     if not decisions:
         print("비교할 수 있는 판단이 없습니다.")
         return
@@ -144,17 +148,19 @@ def main():
         print(f"  → 추천 실수 기준값: Q 차이 > {thr:.3f} (상위 플레이어 선택의 {100 - args.percentile:.0f}%만 실수로 표시)")
 
     out = ROOT / "data" / "results"
+    tag = ("_" + "_".join(sorted(f.replace("gen9championsbss", "") for f in args.formats.split(",") if f.strip()))
+           if args.formats.strip() else "")   # 예: --formats gen9championsbssregmd → replay_agreement_regmd.json
     out.mkdir(parents=True, exist_ok=True)
-    (out / "replay_agreement.json").write_text(json.dumps({
+    (out / f"replay_agreement{tag}.json").write_text(json.dumps({
         "replays": n_files, "decisions": len(rows), "players": len(players), "skipped": skipped,
         "min_rating": args.min_rating, "max_per_player": args.max_per_player,
         "summary": summary, "mistake_threshold": thresholds, "percentile": args.percentile,
     }, ensure_ascii=False, indent=1), encoding="utf-8")
-    with (out / "replay_decisions.csv").open("w", encoding="utf-8-sig", newline="") as f:
+    with (out / f"replay_decisions{tag}.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(f"\n저장: {out / 'replay_agreement.json'}, {out / 'replay_decisions.csv'}")
+    print(f"\n저장: {out / f'replay_agreement{tag}.json'}, {out / f'replay_decisions{tag}.csv'}")
 
 
 if __name__ == "__main__":

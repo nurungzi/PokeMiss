@@ -150,8 +150,17 @@ def render():
         opp_status = s2.selectbox("상대 상태이상", STATUS_OPTIONS, index=STATUS_OPTIONS.index(cur_os),
                                   format_func=lambda x: STATUS_KO[x].replace("상태이상 ", ""), key=f"{k}_oppst")
         f1, f2 = st.columns(2)
-        my_faint = f1.checkbox("내 포켓몬 기절", key=f"{k}_myf")
-        opp_faint = f2.checkbox("상대 포켓몬 기절", key=f"{k}_oppf")
+        # HP를 0으로 입력하면 자동으로 기절 처리
+        if int(my_hp_new) == 0:
+            f1.checkbox("내 포켓몬 기절 (HP 0 → 자동)", value=True, disabled=True, key=f"{k}_myf_auto")
+            my_faint = True
+        else:
+            my_faint = f1.checkbox("내 포켓몬 기절", key=f"{k}_myf")
+        if int(opp_hp_new) == 0:
+            f2.checkbox("상대 포켓몬 기절 (HP 0 → 자동)", value=True, disabled=True, key=f"{k}_oppf_auto")
+            opp_faint = True
+        else:
+            opp_faint = f2.checkbox("상대 포켓몬 기절", key=f"{k}_oppf")
         my_next = opp_next = None
         alive_after = [p for p in game["picks"] if p != after_me and p not in st_["my_fainted"]]
         if my_faint and alive_after:

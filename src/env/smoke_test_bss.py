@@ -1,4 +1,4 @@
-"""BSS Reg M-C(6마리 중 3마리 선출 싱글) 연결 테스트.
+"""BSS(6마리 중 3마리 선출 싱글) 연결 테스트.
 
 확인할 것:
 1. 팀이 서버 검증(validator)을 통과하는지
@@ -11,9 +11,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from poke_env.player import RandomPlayer  # noqa: E402
+from regulation import FORMAT_ID  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
-FORMAT = sys.argv[1] if len(sys.argv) > 1 else "gen9championsbssregmc"
+FORMAT = sys.argv[1] if len(sys.argv) > 1 else FORMAT_ID
 N_BATTLES = int(sys.argv[2]) if len(sys.argv) > 2 else 10
 
 

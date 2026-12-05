@@ -44,7 +44,7 @@ from env.champions_calc import ChampionsData, calc_stats, default_data, to_id  #
 
 STAT_KEYS = {"hp": "hp", "atk": "atk", "def": "def", "spa": "spa", "spd": "spd", "spe": "spe"}
 EXPORT_STAT = {"HP": "hp", "Atk": "atk", "Def": "def", "SpA": "spa", "SpD": "spd", "Spe": "spe"}
-FORMAT_NAME = "[Gen 9 Champions] BSS Reg M-C"
+from env.regulation import FORMAT_NAME, REG_LABEL  # noqa: E402
 STATUS_NAMES = {None: "없음", "brn": "화상", "par": "마비", "psn": "독", "tox": "맹독", "slp": "잠듦", "frz": "얼음"}
 WEATHERS = {None: "없음", "SunnyDay": "쾌청", "RainDance": "비", "Sandstorm": "모래바람", "Snowscape": "설경"}
 
@@ -127,7 +127,7 @@ def mega_form(s: dict, data: Optional[ChampionsData] = None) -> Optional[str]:
 
 
 def validate_party(sets: list[dict], data: Optional[ChampionsData] = None) -> list[str]:
-    """Reg M-C 규칙 검사. 문제가 없으면 빈 목록."""
+    """현재 레귤레이션 규칙 검사. 문제가 없으면 빈 목록."""
     data = data or default_data()
     issues, items, nums = [], {}, {}
     filled = [s for s in sets if s.get("species")]
@@ -141,7 +141,7 @@ def validate_party(sets: list[dict], data: Optional[ChampionsData] = None) -> li
             issues.append(f"{name}: 챔피언스 데이터에 없는 포켓몬이에요.")
             continue
         if not sd.get("legal"):
-            issues.append(f"{name}: Reg M-C에서 쓸 수 없는 포켓몬이에요.")
+            issues.append(f"{name}: {REG_LABEL}에서 쓸 수 없는 포켓몬이에요.")
         if sd["num"] in nums:
             issues.append(f"{name}: {nums[sd['num']]}와(과) 같은 도감 번호예요 (종 조항).")
         nums[sd["num"]] = name

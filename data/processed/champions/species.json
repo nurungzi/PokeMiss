@@ -3269,6 +3269,61 @@
   "tier": "RU",
   "legal": true
  },
+ "grumpig": {
+  "name": "Grumpig",
+  "num": 326,
+  "types": [
+   "Psychic"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 45,
+   "def": 65,
+   "spa": 90,
+   "spd": 110,
+   "spe": 80
+  },
+  "abilities": [
+   "Thick Fat",
+   "Own Tempo",
+   "Gluttony"
+  ],
+  "weightkg": 71.5,
+  "baseSpecies": "Grumpig",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "flygon": {
+  "name": "Flygon",
+  "num": 330,
+  "types": [
+   "Ground",
+   "Dragon"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 100,
+   "def": 80,
+   "spa": 80,
+   "spd": 80,
+   "spe": 100
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 82,
+  "baseSpecies": "Flygon",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "altaria": {
   "name": "Altaria",
   "num": 334,
@@ -3324,6 +3379,60 @@
   "requiredItem": "Altarianite",
   "otherFormes": [],
   "tier": "RU",
+  "legal": true
+ },
+ "zangoose": {
+  "name": "Zangoose",
+  "num": 335,
+  "types": [
+   "Normal"
+  ],
+  "baseStats": {
+   "hp": 73,
+   "atk": 115,
+   "def": 60,
+   "spa": 60,
+   "spd": 60,
+   "spe": 90
+  },
+  "abilities": [
+   "Immunity",
+   "Toxic Boost"
+  ],
+  "weightkg": 40.3,
+  "baseSpecies": "Zangoose",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "seviper": {
+  "name": "Seviper",
+  "num": 336,
+  "types": [
+   "Poison"
+  ],
+  "baseStats": {
+   "hp": 73,
+   "atk": 100,
+   "def": 60,
+   "spa": 100,
+   "spd": 60,
+   "spe": 65
+  },
+  "abilities": [
+   "Shed Skin",
+   "Infiltrator"
+  ],
+  "weightkg": 52.5,
+  "baseSpecies": "Seviper",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
   "legal": true
  },
  "milotic": {
@@ -3460,6 +3569,33 @@
   "requiredItem": null,
   "otherFormes": [],
   "tier": "RU",
+  "legal": true
+ },
+ "kecleon": {
+  "name": "Kecleon",
+  "num": 352,
+  "types": [
+   "Normal"
+  ],
+  "baseStats": {
+   "hp": 60,
+   "atk": 90,
+   "def": 70,
+   "spa": 60,
+   "spd": 120,
+   "spe": 40
+  },
+  "abilities": [
+   "Color Change",
+   "Protean"
+  ],
+  "weightkg": 22,
+  "baseSpecies": "Kecleon",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
   "legal": true
  },
  "banette": {
@@ -3825,6 +3961,199 @@
   "requiredItem": "Metagrossite",
   "otherFormes": [],
   "tier": "UUBL",
+  "legal": true
+ },
+ "regirock": {
+  "name": "Regirock",
+  "num": 377,
+  "types": [
+   "Rock"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 100,
+   "def": 200,
+   "spa": 50,
+   "spd": 100,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Sturdy"
+  ],
+  "weightkg": 230,
+  "baseSpecies": "Regirock",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "regice": {
+  "name": "Regice",
+  "num": 378,
+  "types": [
+   "Ice"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 50,
+   "def": 100,
+   "spa": 100,
+   "spd": 200,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Ice Body"
+  ],
+  "weightkg": 175,
+  "baseSpecies": "Regice",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "registeel": {
+  "name": "Registeel",
+  "num": 379,
+  "types": [
+   "Steel"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 75,
+   "def": 150,
+   "spa": 75,
+   "spd": 150,
+   "spe": 50
+  },
+  "abilities": [
+   "Clear Body",
+   "Light Metal"
+  ],
+  "weightkg": 205,
+  "baseSpecies": "Registeel",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "latias": {
+  "name": "Latias",
+  "num": 380,
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 80,
+   "def": 90,
+   "spa": 110,
+   "spd": 130,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 40,
+  "baseSpecies": "Latias",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [
+   "Latias-Mega"
+  ],
+  "tier": "OU",
+  "legal": true
+ },
+ "latiasmega": {
+  "name": "Latias-Mega",
+  "num": 380,
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 100,
+   "def": 120,
+   "spa": 140,
+   "spd": 150,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 52,
+  "baseSpecies": "Latias",
+  "forme": "Mega",
+  "isMega": true,
+  "requiredItem": "Latiasite",
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "latios": {
+  "name": "Latios",
+  "num": 381,
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 90,
+   "def": 80,
+   "spa": 130,
+   "spd": 110,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 60,
+  "baseSpecies": "Latios",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [
+   "Latios-Mega"
+  ],
+  "tier": "OU",
+  "legal": true
+ },
+ "latiosmega": {
+  "name": "Latios-Mega",
+  "num": 381,
+  "types": [
+   "Dragon",
+   "Psychic"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 130,
+   "def": 100,
+   "spa": 160,
+   "spd": 120,
+   "spe": 110
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 70,
+  "baseSpecies": "Latios",
+  "forme": "Mega",
+  "isMega": true,
+  "requiredItem": "Latiosite",
+  "otherFormes": [],
+  "tier": "OU",
   "legal": true
  },
  "torterra": {
@@ -4617,6 +4946,34 @@
   "tier": "RU",
   "legal": true
  },
+ "porygonz": {
+  "name": "Porygon-Z",
+  "num": 474,
+  "types": [
+   "Normal"
+  ],
+  "baseStats": {
+   "hp": 85,
+   "atk": 80,
+   "def": 70,
+   "spa": 135,
+   "spd": 75,
+   "spe": 90
+  },
+  "abilities": [
+   "Adaptability",
+   "Download",
+   "Analytic"
+  ],
+  "weightkg": 34,
+  "baseSpecies": "Porygon-Z",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "gallade": {
   "name": "Gallade",
   "num": 475,
@@ -4898,6 +5255,89 @@
   "requiredItem": null,
   "otherFormes": [],
   "tier": "UU",
+  "legal": true
+ },
+ "heatran": {
+  "name": "Heatran",
+  "num": 485,
+  "types": [
+   "Fire",
+   "Steel"
+  ],
+  "baseStats": {
+   "hp": 91,
+   "atk": 90,
+   "def": 106,
+   "spa": 130,
+   "spd": 106,
+   "spe": 77
+  },
+  "abilities": [
+   "Flash Fire",
+   "Flame Body"
+  ],
+  "weightkg": 430,
+  "baseSpecies": "Heatran",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [
+   "Heatran-Mega"
+  ],
+  "tier": "OU",
+  "legal": true
+ },
+ "heatranmega": {
+  "name": "Heatran-Mega",
+  "num": 485,
+  "types": [
+   "Fire",
+   "Steel"
+  ],
+  "baseStats": {
+   "hp": 91,
+   "atk": 120,
+   "def": 106,
+   "spa": 175,
+   "spd": 141,
+   "spe": 67
+  },
+  "abilities": [
+   "Water Compaction"
+  ],
+  "weightkg": 570,
+  "baseSpecies": "Heatran",
+  "forme": "Mega",
+  "isMega": true,
+  "requiredItem": "Heatranite",
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "regigigas": {
+  "name": "Regigigas",
+  "num": 486,
+  "types": [
+   "Normal"
+  ],
+  "baseStats": {
+   "hp": 110,
+   "atk": 160,
+   "def": 110,
+   "spa": 80,
+   "spd": 110,
+   "spe": 100
+  },
+  "abilities": [
+   "Slow Start"
+  ],
+  "weightkg": 420,
+  "baseSpecies": "Regigigas",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
   "legal": true
  },
  "serperior": {
@@ -5856,6 +6296,32 @@
   "tier": "RU",
   "legal": true
  },
+ "cryogonal": {
+  "name": "Cryogonal",
+  "num": 615,
+  "types": [
+   "Ice"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 50,
+   "def": 50,
+   "spa": 95,
+   "spd": 135,
+   "spe": 105
+  },
+  "abilities": [
+   "Levitate"
+  ],
+  "weightkg": 148,
+  "baseSpecies": "Cryogonal",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "stunfisk": {
   "name": "Stunfisk",
   "num": 618,
@@ -6027,6 +6493,87 @@
   "tier": "OU",
   "legal": true
  },
+ "cobalion": {
+  "name": "Cobalion",
+  "num": 638,
+  "types": [
+   "Steel",
+   "Fighting"
+  ],
+  "baseStats": {
+   "hp": 91,
+   "atk": 90,
+   "def": 129,
+   "spa": 90,
+   "spd": 72,
+   "spe": 108
+  },
+  "abilities": [
+   "Justified"
+  ],
+  "weightkg": 250,
+  "baseSpecies": "Cobalion",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "terrakion": {
+  "name": "Terrakion",
+  "num": 639,
+  "types": [
+   "Rock",
+   "Fighting"
+  ],
+  "baseStats": {
+   "hp": 91,
+   "atk": 129,
+   "def": 90,
+   "spa": 72,
+   "spd": 90,
+   "spe": 108
+  },
+  "abilities": [
+   "Justified"
+  ],
+  "weightkg": 260,
+  "baseSpecies": "Terrakion",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "virizion": {
+  "name": "Virizion",
+  "num": 640,
+  "types": [
+   "Grass",
+   "Fighting"
+  ],
+  "baseStats": {
+   "hp": 91,
+   "atk": 90,
+   "def": 72,
+   "spa": 90,
+   "spd": 129,
+   "spe": 108
+  },
+  "abilities": [
+   "Justified"
+  ],
+  "weightkg": 200,
+  "baseSpecies": "Virizion",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "chesnaught": {
   "name": "Chesnaught",
   "num": 652,
@@ -6171,6 +6718,33 @@
    "Greninja-Ash",
    "Greninja-Mega"
   ],
+  "tier": "UU",
+  "legal": true
+ },
+ "greninjabond": {
+  "name": "Greninja-Bond",
+  "num": 658,
+  "types": [
+   "Water",
+   "Dark"
+  ],
+  "baseStats": {
+   "hp": 72,
+   "atk": 95,
+   "def": 67,
+   "spa": 103,
+   "spd": 71,
+   "spe": 122
+  },
+  "abilities": [
+   "Battle Bond"
+  ],
+  "weightkg": 40,
+  "baseSpecies": "Greninja",
+  "forme": "Bond",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
   "tier": "UU",
   "legal": true
  },
@@ -8993,6 +9567,58 @@
   "tier": "OU",
   "legal": true
  },
+ "regieleki": {
+  "name": "Regieleki",
+  "num": 894,
+  "types": [
+   "Electric"
+  ],
+  "baseStats": {
+   "hp": 80,
+   "atk": 100,
+   "def": 50,
+   "spa": 100,
+   "spd": 50,
+   "spe": 200
+  },
+  "abilities": [
+   "Transistor"
+  ],
+  "weightkg": 145,
+  "baseSpecies": "Regieleki",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "regidrago": {
+  "name": "Regidrago",
+  "num": 895,
+  "types": [
+   "Dragon"
+  ],
+  "baseStats": {
+   "hp": 200,
+   "atk": 100,
+   "def": 50,
+   "spa": 100,
+   "spd": 50,
+   "spe": 80
+  },
+  "abilities": [
+   "Dragon's Maw"
+  ],
+  "weightkg": 200,
+  "baseSpecies": "Regidrago",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "wyrdeer": {
   "name": "Wyrdeer",
   "num": 899,
@@ -9628,6 +10254,35 @@
   "tier": "UU",
   "legal": true
  },
+ "grafaiai": {
+  "name": "Grafaiai",
+  "num": 945,
+  "types": [
+   "Poison",
+   "Normal"
+  ],
+  "baseStats": {
+   "hp": 63,
+   "atk": 95,
+   "def": 65,
+   "spa": 80,
+   "spd": 72,
+   "spe": 110
+  },
+  "abilities": [
+   "Unburden",
+   "Poison Touch",
+   "Prankster"
+  ],
+  "weightkg": 27.2,
+  "baseSpecies": "Grafaiai",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
  "scovillain": {
   "name": "Scovillain",
   "num": 952,
@@ -9906,6 +10561,234 @@
   "requiredItem": null,
   "otherFormes": [],
   "tier": "UU",
+  "legal": true
+ },
+ "flamigo": {
+  "name": "Flamigo",
+  "num": 973,
+  "types": [
+   "Flying",
+   "Fighting"
+  ],
+  "baseStats": {
+   "hp": 82,
+   "atk": 115,
+   "def": 74,
+   "spa": 75,
+   "spd": 64,
+   "spe": 90
+  },
+  "abilities": [
+   "Scrappy",
+   "Tangled Feet",
+   "Costar"
+  ],
+  "weightkg": 37,
+  "baseSpecies": "Flamigo",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "dondozo": {
+  "name": "Dondozo",
+  "num": 977,
+  "types": [
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 150,
+   "atk": 100,
+   "def": 115,
+   "spa": 65,
+   "spd": 65,
+   "spe": 35
+  },
+  "abilities": [
+   "Unaware",
+   "Oblivious",
+   "Water Veil"
+  ],
+  "weightkg": 220,
+  "baseSpecies": "Dondozo",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiri": {
+  "name": "Tatsugiri",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 50,
+   "def": 60,
+   "spa": 120,
+   "spd": 95,
+   "spe": 82
+  },
+  "abilities": [
+   "Commander",
+   "Storm Drain"
+  ],
+  "weightkg": 8,
+  "baseSpecies": "Tatsugiri",
+  "forme": "",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [
+   "Tatsugiri-Droopy",
+   "Tatsugiri-Stretchy",
+   "Tatsugiri-Curly-Mega",
+   "Tatsugiri-Droopy-Mega",
+   "Tatsugiri-Stretchy-Mega"
+  ],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiridroopy": {
+  "name": "Tatsugiri-Droopy",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 50,
+   "def": 60,
+   "spa": 120,
+   "spd": 95,
+   "spe": 82
+  },
+  "abilities": [
+   "Commander",
+   "Storm Drain"
+  ],
+  "weightkg": 8,
+  "baseSpecies": "Tatsugiri",
+  "forme": "Droopy",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiristretchy": {
+  "name": "Tatsugiri-Stretchy",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 50,
+   "def": 60,
+   "spa": 120,
+   "spd": 95,
+   "spe": 82
+  },
+  "abilities": [
+   "Commander",
+   "Storm Drain"
+  ],
+  "weightkg": 8,
+  "baseSpecies": "Tatsugiri",
+  "forme": "Stretchy",
+  "isMega": false,
+  "requiredItem": null,
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiricurlymega": {
+  "name": "Tatsugiri-Curly-Mega",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 65,
+   "def": 90,
+   "spa": 135,
+   "spd": 125,
+   "spe": 92
+  },
+  "abilities": [
+   "Special Order"
+  ],
+  "weightkg": 24,
+  "baseSpecies": "Tatsugiri",
+  "forme": "Curly-Mega",
+  "isMega": true,
+  "requiredItem": "Tatsugirinite",
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiridroopymega": {
+  "name": "Tatsugiri-Droopy-Mega",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 65,
+   "def": 90,
+   "spa": 135,
+   "spd": 125,
+   "spe": 92
+  },
+  "abilities": [
+   "Special Order"
+  ],
+  "weightkg": 24,
+  "baseSpecies": "Tatsugiri",
+  "forme": "Droopy-Mega",
+  "isMega": true,
+  "requiredItem": "Tatsugirinite",
+  "otherFormes": [],
+  "tier": "OU",
+  "legal": true
+ },
+ "tatsugiristretchymega": {
+  "name": "Tatsugiri-Stretchy-Mega",
+  "num": 978,
+  "types": [
+   "Dragon",
+   "Water"
+  ],
+  "baseStats": {
+   "hp": 68,
+   "atk": 65,
+   "def": 90,
+   "spa": 135,
+   "spd": 125,
+   "spe": 92
+  },
+  "abilities": [
+   "Special Order"
+  ],
+  "weightkg": 24,
+  "baseSpecies": "Tatsugiri",
+  "forme": "Stretchy-Mega",
+  "isMega": true,
+  "requiredItem": "Tatsugirinite",
+  "otherFormes": [],
+  "tier": "OU",
   "legal": true
  },
  "annihilape": {

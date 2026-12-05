@@ -1,13 +1,13 @@
 {
- "format": "[Gen 9 Champions] BSS Reg M-C",
- "formatId": "gen9championsbssregmc",
+ "format": "[Gen 9 Champions] BSS Reg M-D",
+ "formatId": "gen9championsbssregmd",
  "mod": "champions",
- "exportedAt": "2026-11-13T12:04:40.360Z",
+ "exportedAt": "2026-12-05T10:13:38.538Z",
  "counts": {
-  "species": 358,
-  "legalSpecies": 358,
-  "moves": 515,
-  "items": 166,
+  "species": 390,
+  "legalSpecies": 390,
+  "moves": 525,
+  "items": 178,
   "abilities": 317
  },
  "notes": [

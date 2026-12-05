@@ -20,6 +20,9 @@
  "firemane": {
   "name": "Fire Mane"
  },
+ "flashfire": {
+  "name": "Flash Fire"
+ },
  "healer": {
   "name": "Healer"
  },
@@ -40,6 +43,12 @@
  },
  "spicyspray": {
   "name": "Spicy Spray"
+ },
+ "stalwart": {
+  "name": "Stalwart"
+ },
+ "toxicboost": {
+  "name": "Toxic Boost"
  },
  "unseenfist": {
   "name": "Unseen Fist"
@@ -253,9 +262,6 @@
  },
  "flareboost": {
   "name": "Flare Boost"
- },
- "flashfire": {
-  "name": "Flash Fire"
  },
  "flowergift": {
   "name": "Flower Gift"
@@ -749,9 +755,6 @@
  "stall": {
   "name": "Stall"
  },
- "stalwart": {
-  "name": "Stalwart"
- },
  "stamina": {
   "name": "Stamina"
  },
@@ -862,9 +865,6 @@
  },
  "toughclaws": {
   "name": "Tough Claws"
- },
- "toxicboost": {
-  "name": "Toxic Boost"
  },
  "toxicchain": {
   "name": "Toxic Chain"

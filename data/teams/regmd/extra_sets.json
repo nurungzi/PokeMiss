@@ -1,0 +1,60 @@
+{
+ "tatsugiridroopymega": {
+  "level": 50,
+  "sets": [
+   {
+    "role": "Fast Support",
+    "movepool": [
+     "Draco Meteor",
+     "Nasty Plot",
+     "Rapid Spin",
+     "Surf"
+    ],
+    "abilities": [
+     "Special Order"
+    ]
+   },
+   {
+    "role": "Fast Support",
+    "movepool": [
+     "Draco Meteor",
+     "Hydro Pump",
+     "Nasty Plot",
+     "Rapid Spin"
+    ],
+    "abilities": [
+     "Special Order"
+    ]
+   }
+  ]
+ },
+ "tatsugiristretchymega": {
+  "level": 50,
+  "sets": [
+   {
+    "role": "Fast Support",
+    "movepool": [
+     "Draco Meteor",
+     "Nasty Plot",
+     "Rapid Spin",
+     "Surf"
+    ],
+    "abilities": [
+     "Special Order"
+    ]
+   },
+   {
+    "role": "Fast Support",
+    "movepool": [
+     "Draco Meteor",
+     "Hydro Pump",
+     "Nasty Plot",
+     "Rapid Spin"
+    ],
+    "abilities": [
+     "Special Order"
+    ]
+   }
+  ]
+ }
+}

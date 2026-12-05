@@ -1,4 +1,6 @@
 """1. 내 파티 추가 — 파티 저장, 슬롯 편집(기술·도구·특성·능력 포인트), 규칙 검사."""
+import json
+
 import streamlit as st
 
 from common import (GREEN, GREEN_BG, GREEN_LINE, LINE, NAVY, NAVY_BG, ORANGE, ORANGE_BG, ORANGE_LINE, REGULATION, STAT_KO,
@@ -59,9 +61,11 @@ def render():
             card("<div class='pm-h2'>아직 저장된 파티가 없어요</div><div class='pm-sub'>왼쪽에서 새 파티를 만들거나 "
                  "Showdown 텍스트로 가져오세요.</div>")
             return
+        before = json.dumps(party, ensure_ascii=False, sort_keys=True)
         c1, c2 = st.columns([2, 1])
         party["name"] = c1.text_input("파티 이름", value=party["name"], key=f"pname_{party['id']}")
-        c2.selectbox("레귤레이션", [f"{REGULATION} (현재)", "Reg M-B"], key=f"preg_{party['id']}")
+        c2.selectbox("레귤레이션", [f"{REGULATION} (현재)"], key=f"preg_{party['id']}", disabled=True)
+        party["regulation"] = REGULATION
 
         # 슬롯 6개 요약
         slot = st.session_state.get("slot", 0)
@@ -120,18 +124,24 @@ def render():
             stats = set_stats(s)
             st.caption("실수치 (레벨 50): " + " / ".join(f"{STAT_KO[x]} {stats[x]}" for x in stats) + f" · 성격 {ko(s['nature'], 'natures')}")
 
+        # 바꾸는 즉시 자동 저장 (다른 슬롯·화면으로 옮겨도 입력이 사라지지 않게)
+        if json.dumps(party, ensure_ascii=False, sort_keys=True) != before:
+            save_parties([party if p["id"] == party["id"] else p for p in parties])
+            st.rerun()
+        st.caption("✓ 입력할 때마다 자동으로 저장돼요.")
+
         issues = validate_party(party["sets"])
         if issues:
             card(f"<div style='font-weight:700;color:{ORANGE}'>규칙 검사</div>" +
                  "".join(f"<div class='pm-sub'>• {ko_text(x)}</div>" for x in issues), style=f"background:{ORANGE_BG}; border-color:{ORANGE_LINE}")
         else:
-            card(f"<div style='font-weight:700;color:{GREEN}'>규칙 검사 통과</div><div class='pm-sub'>Reg M-C 사용 가능 포켓몬 · "
+            card(f"<div style='font-weight:700;color:{GREEN}'>규칙 검사 통과</div><div class='pm-sub'>{REGULATION} 사용 가능 포켓몬 · "
                  "도구 중복 없음(도구 조항) · 같은 도감 번호 없음(종 조항) · 능력 포인트 66 이하</div>",
                  style=f"background:{GREEN_BG}; border-color:{GREEN_LINE}")
         b1, b2, b3 = st.columns([1, 1, 1])
         if b1.button("파티 저장", type="primary", use_container_width=True):
             save_parties([party if p["id"] == party["id"] else p for p in parties])
-            st.success("저장했어요.")
+            st.success("저장했어요. (입력할 때마다 자동 저장도 돼요)")
         b2.download_button("Showdown 텍스트로 내보내기", export_showdown_team(party["sets"]),
                            file_name=f"{party['name']}.txt", use_container_width=True)
         if b3.button("파티 삭제", use_container_width=True):

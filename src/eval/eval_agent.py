@@ -27,7 +27,7 @@ from agents.heuristic import HeuristicPlayer  # noqa: E402
 from eval_heuristic import with_mega, wilson  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
-FORMAT = "gen9championsbssregmc"
+from regulation import FORMAT_ID as FORMAT, POOL_DIR, REG_CODE  # noqa: E402
 OPPONENTS = {
     "heuristic": (HeuristicPlayer, "우리 휴리스틱 봇"),
     "simple": (with_mega(SimpleHeuristicsPlayer), "poke-env 기본 휴리스틱 봇(메가 사용)"),
@@ -50,7 +50,7 @@ async def main():
     ap.add_argument("--opponents", default="heuristic,simple,maxbp,random")
     ap.add_argument("--team-pool", action="store_true", help="학습에 안 쓴 200팀(pool_eval.json)에서 뽑아 평가")
     args = ap.parse_args()
-    pool = json.loads((ROOT / "data" / "teams" / "pool_eval.json").read_text(encoding="utf-8")) if args.team_pool else None
+    pool = json.loads((POOL_DIR / "pool_eval.json").read_text(encoding="utf-8")) if args.team_pool else None
     rng = random.Random(0)
     net = QNetwork.load(args.model) if args.agent == "dqn" else None
     keys = [k for k in args.opponents.split(",") if not (args.agent == "heuristic" and k == "heuristic")]
@@ -71,7 +71,7 @@ async def main():
                         "ci95": [round(lo, 3), round(hi, 3)]})
         print(f"{args.agent} vs {label:<26} {wins:>4}/{played}  승률 {wins / max(1, played):.1%}  "
               f"(95% 신뢰구간 {lo:.1%}~{hi:.1%}, {time.time() - t0:.0f}초)")
-    out = ROOT / "data" / "results" / f"{args.agent}{'_pool' if pool else ''}_eval.json"
+    out = ROOT / "data" / "results" / f"{args.agent}{'_pool' if pool else ''}_eval{'' if REG_CODE == 'mc' else '_' + REG_CODE}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"agent": args.agent, "model": args.model if args.agent == "dqn" else None,
                                "format": FORMAT, "teams": "pool_eval(200)" if pool else "TEAM_A/TEAM_B", "date": datetime.now().isoformat(timespec="seconds"),

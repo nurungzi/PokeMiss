@@ -511,6 +511,27 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "frostbreath": {
+  "name": "Frost Breath",
+  "type": "Ice",
+  "category": "Special",
+  "basePower": 60,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 10,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "willCrit": true,
+  "secondaries": [],
+  "selfBoost": null
+ },
  "gravapple": {
   "name": "Grav Apple",
   "type": "Grass",
@@ -656,6 +677,27 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "lastresort": {
+  "name": "Last Resort",
+  "type": "Normal",
+  "category": "Physical",
+  "basePower": 140,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 5,
+  "target": "normal",
+  "flags": [
+   "contact",
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
+  "selfBoost": null
+ },
  "lightofruin": {
   "name": "Light of Ruin",
   "type": "Fairy",
@@ -699,6 +741,33 @@
   "selfBoost": {
    "spa": -2
   }
+ },
+ "metalsound": {
+  "name": "Metal Sound",
+  "type": "Steel",
+  "category": "Status",
+  "basePower": 0,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 20,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "reflectable",
+   "mirror",
+   "sound",
+   "bypasssub",
+   "allyanim",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "boosts": {
+   "spd": -2
+  },
+  "secondaries": [],
+  "selfBoost": null
  },
  "meteorassault": {
   "name": "Meteor Assault",
@@ -894,6 +963,24 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "orderup": {
+  "name": "Order Up",
+  "type": "Dragon",
+  "category": "Physical",
+  "basePower": 80,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 10,
+  "target": "normal",
+  "flags": [
+   "protect"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
+  "selfBoost": null
+ },
  "powershift": {
   "name": "Power Shift",
   "type": "Normal",
@@ -979,6 +1066,31 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "rockslide": {
+  "name": "Rock Slide",
+  "type": "Rock",
+  "category": "Physical",
+  "basePower": 75,
+  "accuracy": 95,
+  "priority": 0,
+  "pp": 10,
+  "target": "allAdjacentFoes",
+  "flags": [
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [
+   {
+    "chance": 20,
+    "volatileStatus": "flinch"
+   }
+  ],
+  "selfBoost": null
+ },
  "saltcure": {
   "name": "Salt Cure",
   "type": "Rock",
@@ -1020,6 +1132,33 @@
   "hasDamageCallback": false,
   "critRatio": 1,
   "weather": "Sandstorm",
+  "secondaries": [],
+  "selfBoost": null
+ },
+ "screech": {
+  "name": "Screech",
+  "type": "Normal",
+  "category": "Status",
+  "basePower": 0,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 20,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "reflectable",
+   "mirror",
+   "sound",
+   "bypasssub",
+   "allyanim",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "boosts": {
+   "def": -2
+  },
   "secondaries": [],
   "selfBoost": null
  },
@@ -1165,6 +1304,31 @@
   "secondaries": [
    {
     "chance": 100
+   }
+  ],
+  "selfBoost": null
+ },
+ "steelwing": {
+  "name": "Steel Wing",
+  "type": "Steel",
+  "category": "Physical",
+  "basePower": 70,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 20,
+  "target": "normal",
+  "flags": [
+   "contact",
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [
+   {
+    "chance": 10
    }
   ],
   "selfBoost": null
@@ -2998,6 +3162,44 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "conversion": {
+  "name": "Conversion",
+  "type": "Normal",
+  "category": "Status",
+  "basePower": 0,
+  "accuracy": null,
+  "priority": 0,
+  "pp": 20,
+  "target": "self",
+  "flags": [
+   "snatch",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
+  "selfBoost": null
+ },
+ "conversion2": {
+  "name": "Conversion 2",
+  "type": "Normal",
+  "category": "Status",
+  "basePower": 0,
+  "accuracy": null,
+  "priority": 0,
+  "pp": 20,
+  "target": "normal",
+  "flags": [
+   "bypasssub",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
+  "selfBoost": null
+ },
  "copycat": {
   "name": "Copycat",
   "type": "Normal",
@@ -3230,6 +3432,27 @@
     }
    }
   ],
+  "selfBoost": null
+ },
+ "crushgrip": {
+  "name": "Crush Grip",
+  "type": "Normal",
+  "category": "Physical",
+  "basePower": 0,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 5,
+  "target": "normal",
+  "flags": [
+   "contact",
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": true,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
   "selfBoost": null
  },
  "darkestlariat": {
@@ -3465,6 +3688,22 @@
   "secondaries": [],
   "selfBoost": null
  },
+ "doodle": {
+  "name": "Doodle",
+  "type": "Normal",
+  "category": "Status",
+  "basePower": 0,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 10,
+  "target": "adjacentFoe",
+  "flags": [],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [],
+  "selfBoost": null
+ },
  "doubleedge": {
   "name": "Double-Edge",
   "type": "Normal",
@@ -3599,6 +3838,25 @@
   "hasDamageCallback": false,
   "critRatio": 1,
   "multihit": 2,
+  "secondaries": [],
+  "selfBoost": null
+ },
+ "dragonenergy": {
+  "name": "Dragon Energy",
+  "type": "Dragon",
+  "category": "Special",
+  "basePower": 150,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 5,
+  "target": "allAdjacentFoes",
+  "flags": [
+   "protect",
+   "mirror"
+  ],
+  "hasBasePowerCallback": true,
+  "hasDamageCallback": false,
+  "critRatio": 1,
   "secondaries": [],
   "selfBoost": null
  },
@@ -4992,27 +5250,6 @@
   "secondaries": [],
   "selfBoost": null
  },
- "frostbreath": {
-  "name": "Frost Breath",
-  "type": "Ice",
-  "category": "Special",
-  "basePower": 60,
-  "accuracy": 90,
-  "priority": 0,
-  "pp": 10,
-  "target": "normal",
-  "flags": [
-   "protect",
-   "mirror",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "willCrit": true,
-  "secondaries": [],
-  "selfBoost": null
- },
  "futuresight": {
   "name": "Future Sight",
   "type": "Psychic",
@@ -6372,27 +6609,6 @@
   "secondaries": [],
   "selfBoost": null
  },
- "lastresort": {
-  "name": "Last Resort",
-  "type": "Normal",
-  "category": "Physical",
-  "basePower": 140,
-  "accuracy": 100,
-  "priority": 0,
-  "pp": 5,
-  "target": "normal",
-  "flags": [
-   "contact",
-   "protect",
-   "mirror",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "secondaries": [],
-  "selfBoost": null
- },
  "lastrespects": {
   "name": "Last Respects",
   "type": "Ghost",
@@ -6726,6 +6942,33 @@
   ],
   "selfBoost": null
  },
+ "lusterpurge": {
+  "name": "Luster Purge",
+  "type": "Psychic",
+  "category": "Special",
+  "basePower": 95,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 5,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [
+   {
+    "chance": 50,
+    "boosts": {
+     "spd": -1
+    }
+   }
+  ],
+  "selfBoost": null
+ },
  "machpunch": {
   "name": "Mach Punch",
   "type": "Fighting",
@@ -6788,6 +7031,27 @@
   "hasDamageCallback": false,
   "critRatio": 1,
   "pseudoWeather": "magicroom",
+  "secondaries": [],
+  "selfBoost": null
+ },
+ "magmastorm": {
+  "name": "Magma Storm",
+  "type": "Fire",
+  "category": "Special",
+  "basePower": 100,
+  "accuracy": 75,
+  "priority": 0,
+  "pp": 5,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "mirror",
+   "metronome"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "volatileStatus": "partiallytrapped",
   "secondaries": [],
   "selfBoost": null
  },
@@ -6972,33 +7236,6 @@
   "secondaries": [],
   "selfBoost": null
  },
- "metalsound": {
-  "name": "Metal Sound",
-  "type": "Steel",
-  "category": "Status",
-  "basePower": 0,
-  "accuracy": 85,
-  "priority": 0,
-  "pp": 20,
-  "target": "normal",
-  "flags": [
-   "protect",
-   "reflectable",
-   "mirror",
-   "sound",
-   "bypasssub",
-   "allyanim",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "boosts": {
-   "spd": -2
-  },
-  "secondaries": [],
-  "selfBoost": null
- },
  "meteorbeam": {
   "name": "Meteor Beam",
   "type": "Rock",
@@ -7087,6 +7324,34 @@
   "hasDamageCallback": true,
   "critRatio": 1,
   "secondaries": [],
+  "selfBoost": null
+ },
+ "mistball": {
+  "name": "Mist Ball",
+  "type": "Psychic",
+  "category": "Special",
+  "basePower": 95,
+  "accuracy": 100,
+  "priority": 0,
+  "pp": 5,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "mirror",
+   "metronome",
+   "bullet"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "secondaries": [
+   {
+    "chance": 50,
+    "boosts": {
+     "spa": -1
+    }
+   }
+  ],
   "selfBoost": null
  },
  "mistyexplosion": {
@@ -8672,31 +8937,6 @@
   "secondaries": [],
   "selfBoost": null
  },
- "rockslide": {
-  "name": "Rock Slide",
-  "type": "Rock",
-  "category": "Physical",
-  "basePower": 75,
-  "accuracy": 90,
-  "priority": 0,
-  "pp": 10,
-  "target": "allAdjacentFoes",
-  "flags": [
-   "protect",
-   "mirror",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "secondaries": [
-   {
-    "chance": 30,
-    "volatileStatus": "flinch"
-   }
-  ],
-  "selfBoost": null
- },
  "rocktomb": {
   "name": "Rock Tomb",
   "type": "Rock",
@@ -8979,33 +9219,6 @@
     "status": "brn"
    }
   ],
-  "selfBoost": null
- },
- "screech": {
-  "name": "Screech",
-  "type": "Normal",
-  "category": "Status",
-  "basePower": 0,
-  "accuracy": 85,
-  "priority": 0,
-  "pp": 20,
-  "target": "normal",
-  "flags": [
-   "protect",
-   "reflectable",
-   "mirror",
-   "sound",
-   "bypasssub",
-   "allyanim",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "boosts": {
-   "def": -2
-  },
-  "secondaries": [],
   "selfBoost": null
  },
  "seedbomb": {
@@ -9964,31 +10177,6 @@
   "secondaries": [],
   "selfBoost": null
  },
- "steelwing": {
-  "name": "Steel Wing",
-  "type": "Steel",
-  "category": "Physical",
-  "basePower": 70,
-  "accuracy": 90,
-  "priority": 0,
-  "pp": 20,
-  "target": "normal",
-  "flags": [
-   "contact",
-   "protect",
-   "mirror",
-   "metronome"
-  ],
-  "hasBasePowerCallback": false,
-  "hasDamageCallback": false,
-  "critRatio": 1,
-  "secondaries": [
-   {
-    "chance": 10
-   }
-  ],
-  "selfBoost": null
- },
  "stickyweb": {
   "name": "Sticky Web",
   "type": "Bug",
@@ -10815,6 +11003,26 @@
     "status": "par"
    }
   ],
+  "selfBoost": null
+ },
+ "thundercage": {
+  "name": "Thunder Cage",
+  "type": "Electric",
+  "category": "Special",
+  "basePower": 80,
+  "accuracy": 90,
+  "priority": 0,
+  "pp": 15,
+  "target": "normal",
+  "flags": [
+   "protect",
+   "mirror"
+  ],
+  "hasBasePowerCallback": false,
+  "hasDamageCallback": false,
+  "critRatio": 1,
+  "volatileStatus": "partiallytrapped",
+  "secondaries": [],
   "selfBoost": null
  },
  "thunderfang": {

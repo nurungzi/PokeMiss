@@ -26,7 +26,7 @@ from poke_env.player.battle_order import SingleBattleOrder  # noqa: E402
 from agents.heuristic import HeuristicPlayer  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
-FORMAT = "gen9championsbssregmc"
+from regulation import FORMAT_ID as FORMAT, REG_CODE  # noqa: E402
 
 
 def with_mega(cls):
@@ -86,7 +86,7 @@ async def main():
         results.append(r)
         print(f"vs {LABELS[r['opponent']]:<22} {r['wins']:>4}/{r['battles']}  승률 {r['win_rate']:.1%}  "
               f"(95% 신뢰구간 {r['ci95'][0]:.1%}~{r['ci95'][1]:.1%}, {time.time() - t0:.0f}초)")
-    out = ROOT / "data" / "results" / "heuristic_eval.json"
+    out = ROOT / "data" / "results" / f"heuristic_eval{'' if REG_CODE == 'mc' else '_' + REG_CODE}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"format": FORMAT, "date": datetime.now().isoformat(timespec="seconds"),
                                "results": results}, ensure_ascii=False, indent=1), encoding="utf-8")

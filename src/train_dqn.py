@@ -6,6 +6,11 @@
     python src/train_dqn.py --battles 2000 --out models/dqn_test.npz   # 짧게 확인
     python src/train_dqn.py --team-pool --resume models/dqn_v3.npz --start 24000 --battles 30000 --out models/dqn_v3.npz
                                                     # 중간에 멈춘 학습 이어서 하기
+    python src/train_dqn.py --team-pool --finetune models/dqn_v3.npz --battles 12000 --out models/dqn_v4.npz
+                                                    # 새 레귤레이션(Reg M-D) 팀 풀로 v3를 이어서 학습 (미세 조정)
+
+포맷과 팀 풀은 현재 레귤레이션을 따른다 (src/env/regulation.py, data/processed/champions/meta.json).
+Reg M-D면 data/teams/regmd/ 팀 풀을 쓴다. Showdown 서버도 그 포맷을 아는 최신 버전이어야 한다.
 
 --team-pool: data/teams/pool_train.json (1,800팀)에서 매번 양쪽 팀을 무작위로 뽑는다.
 --pretrain : 휴리스틱 봇이 둔 경기 2,000판을 시범 데이터로 모아 먼저 학습한 뒤(사전학습),
@@ -35,9 +40,8 @@ from poke_env.player.battle_order import SingleBattleOrder  # noqa: E402
 
 from agents.dqn import DQNLearner, DQNPlayer, QNetwork  # noqa: E402
 from agents.heuristic import HeuristicPlayer  # noqa: E402
+from regulation import FORMAT_ID as FORMAT  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
-
-FORMAT = "gen9championsbssregmc"
 
 
 def with_mega(cls):
@@ -61,7 +65,7 @@ class NoisyHeuristic(HeuristicPlayer):
 SIMPLE, MAXBP = with_mega(SimpleHeuristicsPlayer), with_mega(MaxBasePowerPlayer)
 
 
-POOL_DIR = ROOT / "data" / "teams"
+from regulation import POOL_DIR  # noqa: E402  (Reg M-D: data/teams/regmd/)
 
 
 def load_pool(name):
@@ -152,6 +156,7 @@ async def main():
     ap.add_argument("--pretrain-updates", type=int, default=20000)
     ap.add_argument("--resume", default="", help="저장된 모델에서 이어서 강화학습 (사전학습 건너뜀)")
     ap.add_argument("--start", type=int, default=0, help="--resume 시 이미 학습한 판수 (탐험 비율 계산용)")
+    ap.add_argument("--finetune", default="", help="학습된 모델에서 시작해 탐험을 적게(15%%→5%%) 하며 새 팀 풀로 미세 조정")
     ap.add_argument("--demo-decay", type=float, default=0.0,
                     help="강화학습 중 시범 데이터 비중을 이 비율 지점까지 0으로 줄임 (예: 0.5 = 절반 지점). 0이면 유지")
     args = ap.parse_args()
@@ -161,6 +166,9 @@ async def main():
     np.random.seed(args.seed)
 
     learner = DQNLearner(seed=args.seed)
+    print(f"포맷 {FORMAT} · 팀 풀 {POOL_DIR if train_pool else '고정 2팀'}", flush=True)
+    if args.finetune:
+        args.resume = args.finetune
     if args.resume:
         loaded = QNetwork.load(args.resume)
         learner.online.copy_from(loaded)
@@ -193,7 +201,9 @@ async def main():
     report_every = max(args.chunk, args.battles // 10)
     next_report = (done // report_every + 1) * report_every
     while done < args.battles:
-        if args.pretrain:
+        if args.finetune:
+            eps = max(0.05, 0.15 - 0.10 * done / (0.3 * args.battles))
+        elif args.pretrain:
             eps = max(0.05, 0.2 - 0.15 * done / (0.3 * args.battles))
             if args.demo_decay > 0:
                 learner.demo_weight = max(0.0, 1.0 - done / (args.demo_decay * args.battles))
@@ -212,8 +222,9 @@ async def main():
             print(f"{done:>6}판  epsilon {eps:.2f}  업데이트 {learner.updates:>6}  loss {loss:.4f}  "
                   f"평가: poke-env 휴리스틱 상대 {wr:.0%}{' (새 팀)' if eval_pool else ''}  ({time.time() - t0:.0f}초)", flush=True)
             learner.online.save(args.out, {"battles": done, "format": FORMAT, "eval_vs_simple": wr,
-                                           "team_pool": bool(train_pool)})
-    learner.online.save(args.out, {"battles": done, "format": FORMAT, "team_pool": bool(train_pool)})
+                                           "team_pool": bool(train_pool), "finetuned_from": args.finetune})
+    learner.online.save(args.out, {"battles": done, "format": FORMAT, "team_pool": bool(train_pool),
+                                   "finetuned_from": args.finetune})
     print(f"저장: {args.out}")
 
 

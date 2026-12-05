@@ -6,7 +6,7 @@
     원본: https://replay.pokemonshowdown.com/<리플레이 ID>.json  (log 포함)
 
 사용법 (project 폴더에서, 인터넷 연결 필요):
-    python tools/crawl_replays.py                          # BSS Reg M-C, 레이팅 1500 이상, 50판
+    python tools/crawl_replays.py                          # 현재 레귤레이션(BSS), 레이팅 1500 이상, 50판
     python tools/crawl_replays.py --max 100 --min-rating 1400
     python tools/crawl_replays.py --formats gen9championsbssregmc,gen9championsbssregmb
 
@@ -72,7 +72,9 @@ def search(session, fmt, min_rating, need, delay):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--formats", default="gen9championsbssregmc")
+    sys.path.insert(0, str(ROOT / "src" / "env"))
+    from regulation import FORMAT_ID
+    ap.add_argument("--formats", default=FORMAT_ID, help="기본값: 현재 레귤레이션 포맷")
     ap.add_argument("--min-rating", type=int, default=1500)
     ap.add_argument("--max", type=int, default=50, help="포맷별 최대 저장 개수")
     ap.add_argument("--min-turns", type=int, default=3, help="이보다 짧은 경기(조기 항복 등)는 제외")
