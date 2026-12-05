@@ -18,10 +18,11 @@ secrets.toml
 # --- 데이터 · 모델 (용량이 크거나 재생성 가능) ---
 data/raw/*
 !data/raw/.gitkeep
+# 모델: 버전이 붙은 완성본(dqn_v1, dqn_v3, dqn_v4 …)은 올리고, 학습 중간본·테스트용은 제외 (한 개 약 0.5MB)
 models/*
 !models/.gitkeep
-!models/dqn_v1.npz
-!models/dqn_v3.npz
+!models/dqn_v[0-9]*.npz
+models/*_pretrain.npz
 *.zip
 
 # --- 학습 로그 ---
