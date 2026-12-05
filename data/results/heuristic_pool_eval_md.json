@@ -1,0 +1,39 @@
+{
+ "agent": "heuristic",
+ "model": null,
+ "format": "gen9championsbssregmd",
+ "teams": "pool_eval(200)",
+ "date": "2026-12-05T20:11:17",
+ "results": [
+  {
+   "opponent": "simple",
+   "battles": 200,
+   "wins": 134,
+   "win_rate": 0.67,
+   "ci95": [
+    0.602,
+    0.731
+   ]
+  },
+  {
+   "opponent": "maxbp",
+   "battles": 200,
+   "wins": 176,
+   "win_rate": 0.88,
+   "ci95": [
+    0.828,
+    0.918
+   ]
+  },
+  {
+   "opponent": "random",
+   "battles": 200,
+   "wins": 180,
+   "win_rate": 0.9,
+   "ci95": [
+    0.851,
+    0.934
+   ]
+  }
+ ]
+}
