@@ -42,6 +42,7 @@ from poke_env.player.battle_order import SingleBattleOrder  # noqa: E402
 
 from agents.dqn import DQNLearner, DQNPlayer, QNetwork  # noqa: E402
 from agents.heuristic import HeuristicPlayer  # noqa: E402
+from agents.naming import account  # noqa: E402
 from regulation import FORMAT_ID as FORMAT  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
@@ -82,16 +83,19 @@ class Arena:
 
     def __init__(self, learner):
         kw = dict(battle_format=FORMAT, max_concurrent_battles=1)
-        self.trainer = DQNPlayer(learner=learner, training=True, random_preview=0.3, **kw)
+        self.trainer = DQNPlayer(learner=learner, training=True, random_preview=0.3, account_configuration=account("DQN"), **kw)
         self.snapshot = QNetwork()
         self.has_snapshot = False
         self.opponents = {
-            "heuristic": NoisyHeuristic(**kw), "simple": SIMPLE(**kw), "maxbp": MAXBP(**kw),
-            "random": RandomPlayer(**kw), "self": DQNPlayer(net=self.snapshot, **kw),
+            "heuristic": NoisyHeuristic(account_configuration=account("Heur"), **kw),
+            "simple": SIMPLE(account_configuration=account("Simple"), **kw),
+            "maxbp": MAXBP(account_configuration=account("MaxBP"), **kw),
+            "random": RandomPlayer(account_configuration=account("Random"), **kw),
+            "self": DQNPlayer(net=self.snapshot, account_configuration=account("Self"), **kw),
         }
         ekw = dict(battle_format=FORMAT, max_concurrent_battles=10)
-        self.eval_me = DQNPlayer(net=learner.online, **ekw)
-        self.eval_op = SIMPLE(**ekw)
+        self.eval_me = DQNPlayer(net=learner.online, account_configuration=account("EvalDQN"), **ekw)
+        self.eval_op = SIMPLE(account_configuration=account("EvalOpp"), **ekw)
 
     @staticmethod
     async def _clean(*players):

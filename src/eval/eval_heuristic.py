@@ -24,6 +24,7 @@ from poke_env.player import MaxBasePowerPlayer, RandomPlayer, SimpleHeuristicsPl
 from poke_env.player.battle_order import SingleBattleOrder  # noqa: E402
 
 from agents.heuristic import HeuristicPlayer  # noqa: E402
+from agents.naming import account  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
 from regulation import FORMAT_ID as FORMAT, REG_CODE  # noqa: E402
@@ -61,8 +62,8 @@ async def run_matchup(opp_key: str, n: int) -> dict:
     wins = 0
     played = 0
     for my_team, opp_team in ((TEAM_A, TEAM_B), (TEAM_B, TEAM_A)):
-        bot = HeuristicPlayer(battle_format=FORMAT, team=my_team, max_concurrent_battles=10)
-        opp = OPPONENTS[opp_key](battle_format=FORMAT, team=opp_team, max_concurrent_battles=10)
+        bot = HeuristicPlayer(battle_format=FORMAT, team=my_team, max_concurrent_battles=10, account_configuration=account("Eval"))
+        opp = OPPONENTS[opp_key](battle_format=FORMAT, team=opp_team, max_concurrent_battles=10, account_configuration=account("Eval"))
         await bot.battle_against(opp, n_battles=n // 2)
         wins += bot.n_won_battles
         played += bot.n_finished_battles

@@ -24,6 +24,7 @@ from poke_env.player import MaxBasePowerPlayer, RandomPlayer, SimpleHeuristicsPl
 
 from agents.dqn import DQNPlayer, QNetwork  # noqa: E402
 from agents.heuristic import HeuristicPlayer  # noqa: E402
+from agents.naming import account  # noqa: E402
 from eval_heuristic import with_mega, wilson  # noqa: E402
 from teams import TEAM_A, TEAM_B  # noqa: E402
 
@@ -38,8 +39,8 @@ OPPONENTS = {
 
 def make_agent(kind, team, net):
     if kind == "dqn":
-        return DQNPlayer(battle_format=FORMAT, team=team, net=net, max_concurrent_battles=10)
-    return HeuristicPlayer(battle_format=FORMAT, team=team, max_concurrent_battles=10)
+        return DQNPlayer(battle_format=FORMAT, team=team, net=net, max_concurrent_battles=10, account_configuration=account("Eval"))
+    return HeuristicPlayer(battle_format=FORMAT, team=team, max_concurrent_battles=10, account_configuration=account("Eval"))
 
 
 async def main():
@@ -63,7 +64,7 @@ async def main():
         per_pair = 10 if pool else args.n // 2
         for my, opp in pairs:
             me = make_agent(args.agent, my, net)
-            op = cls(battle_format=FORMAT, team=opp, max_concurrent_battles=10)
+            op = cls(battle_format=FORMAT, team=opp, max_concurrent_battles=10, account_configuration=account("Eval"))
             await me.battle_against(op, n_battles=per_pair)
             wins, played = wins + me.n_won_battles, played + me.n_finished_battles
         lo, hi = wilson(wins, played)
