@@ -117,11 +117,16 @@ class Reviewer:
         self.brain = self.heur.brain
 
     def _load_threshold(self) -> float:
-        p = ROOT / "data" / "results" / "replay_agreement.json"
-        try:
-            return float(json.loads(p.read_text(encoding="utf-8"))["mistake_threshold"][self.model_name])
-        except Exception:
-            return DEFAULT_THRESHOLD
+        """리플레이 일치율 결과(replay_agreement*.json, 최신 파일부터)에서 이 모델의 실수 기준값을 찾는다.
+        (상위 플레이어 선택의 Q 차이 90번째 백분위수 — 상위 플레이어도 10%만 실수로 찍히는 값)"""
+        files = sorted((ROOT / "data" / "results").glob("replay_agreement*.json"),
+                       key=lambda f: f.stat().st_mtime, reverse=True)
+        for p in files:
+            try:
+                return float(json.loads(p.read_text(encoding="utf-8"))["mistake_threshold"][self.model_name])
+            except Exception:
+                continue
+        return DEFAULT_THRESHOLD
 
     def _unmodeled_status(self, view, a: int) -> Optional[str]:
         """내가 고른 기술이 휴리스틱 규칙에 없는 변화기면 그 이름."""
