@@ -6,8 +6,10 @@
     python src/train_dqn.py --battles 2000 --out models/dqn_test.npz   # 짧게 확인
     python src/train_dqn.py --team-pool --resume models/dqn_v3.npz --start 24000 --battles 30000 --out models/dqn_v3.npz
                                                     # 중간에 멈춘 학습 이어서 하기
-    python src/train_dqn.py --team-pool --finetune models/dqn_v3.npz --battles 12000 --out models/dqn_v4.npz
+    python src/train_dqn.py --team-pool --finetune models/dqn_v3.npz --pretrain --pretrain-updates 3000 --lr 1e-4 --battles 12000 --out models/dqn_v4.npz
                                                     # 새 레귤레이션(Reg M-D) 팀 풀로 v3를 이어서 학습 (미세 조정)
+                                                    # --pretrain을 같이 주면 새 팀으로 휴리스틱 시범 경기를 모아
+                                                    # 강화학습 내내 섞는다 (v3가 배운 걸 잃지 않게 붙잡는 역할)
 
 포맷과 팀 풀은 현재 레귤레이션을 따른다 (src/env/regulation.py, data/processed/champions/meta.json).
 Reg M-D면 data/teams/regmd/ 팀 풀을 쓴다. Showdown 서버도 그 포맷을 아는 최신 버전이어야 한다.
@@ -156,6 +158,7 @@ async def main():
     ap.add_argument("--pretrain-updates", type=int, default=20000)
     ap.add_argument("--resume", default="", help="저장된 모델에서 이어서 강화학습 (사전학습 건너뜀)")
     ap.add_argument("--start", type=int, default=0, help="--resume 시 이미 학습한 판수 (탐험 비율 계산용)")
+    ap.add_argument("--lr", type=float, default=3e-4, help="학습률 (미세 조정은 1e-4 권장)")
     ap.add_argument("--finetune", default="", help="학습된 모델에서 시작해 탐험을 적게(15%%→5%%) 하며 새 팀 풀로 미세 조정")
     ap.add_argument("--demo-decay", type=float, default=0.0,
                     help="강화학습 중 시범 데이터 비중을 이 비율 지점까지 0으로 줄임 (예: 0.5 = 절반 지점). 0이면 유지")
@@ -165,7 +168,7 @@ async def main():
     random.seed(args.seed)
     np.random.seed(args.seed)
 
-    learner = DQNLearner(seed=args.seed)
+    learner = DQNLearner(seed=args.seed, lr=args.lr)
     print(f"포맷 {FORMAT} · 팀 풀 {POOL_DIR if train_pool else '고정 2팀'}", flush=True)
     if args.finetune:
         args.resume = args.finetune
@@ -182,7 +185,7 @@ async def main():
             return random.choice(train_pool), random.choice(train_pool)
         return (TEAM_A, TEAM_B) if random.random() < 0.5 else (TEAM_B, TEAM_A)
 
-    if args.pretrain and not args.resume:
+    if args.pretrain and (args.finetune or not args.resume):
         print(f"[1/3] 휴리스틱 시범 경기 {args.demo_battles}판 수집 중...", flush=True)
         demo_done = 0
         arena.trainer.demo_mode = True
@@ -197,6 +200,8 @@ async def main():
         wr = await arena.evaluate(100, eval_pool)
         print(f"  사전학습 후 평가: poke-env 휴리스틱 상대 {wr:.0%}{' (새 팀)' if eval_pool else ''}", flush=True)
         learner.online.save(args.out.replace(".npz", "_pretrain.npz"), {"stage": "pretrain", "eval_vs_simple": wr})
+        if args.finetune:
+            learner.target.copy_from(learner.online)
         print("[3/3] 강화학습...", flush=True)
     report_every = max(args.chunk, args.battles // 10)
     next_report = (done // report_every + 1) * report_every
