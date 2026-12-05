@@ -1,0 +1,102 @@
+|t:|1794573723
+|gametype|singles
+|player|p1|P1||
+|player|p2|P2||
+|gen|9
+|tier|[Gen 9 Champions] BSS Reg M-C
+|rule|Species Clause: Limit one of each Pokemon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Garchomp, M|
+|poke|p1|Kingambit, F|
+|poke|p1|Rotom-Wash|
+|poke|p1|Corviknight, M|
+|poke|p1|Primarina, M|
+|poke|p1|Volcarona, F|
+|poke|p2|Dragonite, F|
+|poke|p2|Aegislash, F|
+|poke|p2|Toxapex, M|
+|poke|p2|Meowscarada, M|
+|poke|p2|Hydreigon, F|
+|poke|p2|Archaludon, F|
+|teampreview|3
+|
+|t:|1794573723
+|teamsize|p1|3
+|teamsize|p2|3
+|start
+|switch|p1a: Garchomp|Garchomp, M|100/100
+|switch|p2a: Archaludon|Archaludon, F|100/100
+|turn|1
+|
+|t:|1794573723
+|detailschange|p1a: Garchomp|Garchomp-Mega, M
+|-mega|p1a: Garchomp|Garchomp|Garchompite
+|move|p1a: Garchomp|Earthquake|p2a: Archaludon
+|-supereffective|p2a: Archaludon|1
+|-damage|p2a: Archaludon|0 fnt
+|faint|p2a: Archaludon
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p2a: Dragonite|Dragonite, F|100/100
+|turn|2
+|
+|t:|1794573723
+|detailschange|p2a: Dragonite|Dragonite-Mega, F
+|-mega|p2a: Dragonite|Dragonite|Dragoninite
+|move|p1a: Garchomp|Dragon Claw|p2a: Dragonite
+|-supereffective|p2a: Dragonite|1
+|-damage|p2a: Dragonite|14/100
+|move|p2a: Dragonite|Dragon Claw|p1a: Garchomp
+|-supereffective|p1a: Garchomp|1
+|-damage|p1a: Garchomp|0 fnt
+|faint|p1a: Garchomp
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p1a: Corviknight|Corviknight, M|100/100
+|-ability|p1a: Corviknight|Pressure
+|turn|3
+|
+|t:|1794573723
+|move|p2a: Dragonite|Dragon Claw|p1a: Corviknight
+|-resisted|p1a: Corviknight|1
+|-damage|p1a: Corviknight|75/100
+|-damage|p2a: Dragonite|0 fnt|[from] item: Rocky Helmet|[of] p1a: Corviknight
+|faint|p2a: Dragonite
+|move|p1a: Corviknight|Brave Bird|p2: Dragonite|[notarget]
+|-fail|p1a: Corviknight
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p2a: Hydreigon|Hydreigon, F|100/100
+|turn|4
+|
+|t:|1794573723
+|move|p2a: Hydreigon|Flamethrower|p1a: Corviknight
+|-supereffective|p1a: Corviknight|1
+|-damage|p1a: Corviknight|0 fnt
+|faint|p1a: Corviknight
+|-damage|p2a: Hydreigon|90/100|[from] item: Life Orb
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p1a: Kingambit|Kingambit, F|100/100
+|-activate|p1a: Kingambit|ability: Supreme Overlord
+|-start|p1a: Kingambit|fallen2|[silent]
+|turn|5
+|
+|t:|1794573723
+|move|p2a: Hydreigon|Flamethrower|p1a: Kingambit
+|-supereffective|p1a: Kingambit|1
+|-damage|p1a: Kingambit|0 fnt
+|faint|p1a: Kingambit
+|-end|p1a: Kingambit|fallen2|[silent]
+|-damage|p2a: Hydreigon|81/100|[from] item: Life Orb
+|
+|win|P2

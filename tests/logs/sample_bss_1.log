@@ -1,0 +1,92 @@
+|t:|1794573722
+|gametype|singles
+|player|p1|P1||
+|player|p2|P2||
+|gen|9
+|tier|[Gen 9 Champions] BSS Reg M-C
+|rule|Species Clause: Limit one of each Pokemon
+|rule|Item Clause: Limit 1 of each item
+|clearpoke
+|poke|p1|Dragonite, F|
+|poke|p1|Aegislash, M|
+|poke|p1|Toxapex, M|
+|poke|p1|Meowscarada, M|
+|poke|p1|Hydreigon, F|
+|poke|p1|Archaludon, F|
+|poke|p2|Garchomp, F|
+|poke|p2|Kingambit, M|
+|poke|p2|Rotom-Wash|
+|poke|p2|Corviknight, M|
+|poke|p2|Primarina, M|
+|poke|p2|Volcarona, F|
+|teampreview|3
+|
+|t:|1794573722
+|teamsize|p1|3
+|teamsize|p2|3
+|start
+|switch|p1a: Archaludon|Archaludon, F|100/100
+|switch|p2a: Kingambit|Kingambit, M|100/100
+|turn|1
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot||[still]
+|-prepare|p1a: Archaludon|Electro Shot
+|-boost|p1a: Archaludon|spa|1
+|move|p2a: Kingambit|Swords Dance|p2a: Kingambit
+|-boost|p2a: Kingambit|atk|2
+|
+|upkeep
+|turn|2
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot|p2a: Kingambit|[from] lockedmove
+|-damage|p2a: Kingambit|0 fnt
+|faint|p2a: Kingambit
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p2a: Primarina|Primarina, M|100/100
+|turn|3
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot||[still]
+|-prepare|p1a: Archaludon|Electro Shot
+|-boost|p1a: Archaludon|spa|1
+|move|p2a: Primarina|Hydro Pump|p1a: Archaludon|[miss]
+|-miss|p2a: Primarina|p1a: Archaludon
+|
+|upkeep
+|turn|4
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot|p2a: Primarina|[from] lockedmove
+|-supereffective|p2a: Primarina|1
+|-damage|p2a: Primarina|0 fnt
+|faint|p2a: Primarina
+|
+|upkeep
+|
+|t:|1794573723
+|switch|p2a: Corviknight|Corviknight, M|100/100
+|-ability|p2a: Corviknight|Pressure
+|turn|5
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot||[still]
+|-prepare|p1a: Archaludon|Electro Shot
+|-boost|p1a: Archaludon|spa|1
+|move|p2a: Corviknight|Roost||[still]
+|-fail|p2a: Corviknight|heal
+|
+|upkeep
+|turn|6
+|
+|t:|1794573723
+|move|p1a: Archaludon|Electro Shot|p2a: Corviknight|[from] lockedmove
+|-supereffective|p2a: Corviknight|1
+|-damage|p2a: Corviknight|0 fnt
+|faint|p2a: Corviknight
+|
+|win|P1
