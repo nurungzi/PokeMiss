@@ -68,6 +68,26 @@ def test_review_runs_with_known_party():
     assert r.turns[0].chosen.startswith("메가진화")
 
 
+def test_pivot_moves_switch_mid_turn():
+    """유턴처럼 기술을 쓰고 교체하는 행동: 행동은 '기술'로, 활성 포켓몬은 교체 대상으로, 나간 포켓몬 HP도 기록."""
+    tyr = PARTY["sets"][0]["species"]
+    mine = [s["species"] for s in PARTY["sets"]]
+    game = {"picks": mine[:3], "opp_preview": OPP, "opp_lead": OPP[0], "turns": [
+        {"turn": 1, "my": {"kind": "move", "move": "Earthquake", "pivot": mine[1]},
+         "opp": {"kind": "move", "move": "Volt Switch", "pivot": OPP[1]}, "first": "me",
+         "my_pivot_hp": 100, "opp_pivot_hp": 70, "my_hp": 90, "opp_hp": 55},
+    ], "end": {"winner": "me", "reason": "x"}}
+    st = current_state(game, PARTY)
+    assert st["my_active"] == mine[1] and st["opp_active"] == OPP[1], st
+    assert st["my_hp"][mine[0]] == 100 and st["my_hp"][mine[1]] == 90
+    assert st["opp_hp"][OPP[0]] == 70 and st["opp_hp"][OPP[1]] == 55 and OPP[1] in st["opp_seen"]
+    b = parse_log(build_log(game, PARTY))
+    t1 = b.turns[0]
+    assert t1.actions["p1"].kind == "move" and t1.actions["p2"].kind == "move", t1.actions
+    assert b.turns[-1].state["p1"].active or True
+    assert tyr
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

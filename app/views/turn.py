@@ -3,11 +3,19 @@ import streamlit as st
 
 from common import (MUTED, NAVY, ORANGE, STAT_KO, STATUS_KO, STATUS_OPTIONS, WEATHER_KO, all_items, bar, card, has_mega,
                     ko, ko_sorted, ko_text, learnset_names, load_game, load_settings, move_info, nav, save_game,
-                    species_info)
+                    species_info, to_id)
 from manual.record import current_state, mega_form, suggest_order
 from views.setup import stepper
 
 NONE_ACT = "행동 못 함"
+NO_PIVOT = "교체 안 됨"
+# 기술을 쓴 뒤 스스로 교체하는 기술 (유턴, 퀵턴, 볼트체인지, 막말내뱉기 등)
+PIVOT_EXCLUDE = {"revivalblessing"}
+
+
+def is_pivot(move) -> bool:
+    info = move_info(move) if move else {}
+    return bool(info.get("selfSwitch")) and to_id(move) not in PIVOT_EXCLUDE
 
 
 def _turn_text(t: dict) -> str:
@@ -16,7 +24,8 @@ def _turn_text(t: dict) -> str:
             return NONE_ACT
         if a["kind"] == "switch":
             return f"교체 → {ko(a.get('target'))}"
-        return ("메가 + " if a.get("mega") else "") + (ko(a.get("move"), "moves") or "?")
+        return (("메가 + " if a.get("mega") else "") + (ko(a.get("move"), "moves") or "?")
+                + (f" → {ko(a['pivot'])}" if a.get("pivot") else ""))
     extra = []
     if t.get("my_faint"):
         extra.append("내 포켓몬 기절")
@@ -96,6 +105,16 @@ def render():
         my_mega = st.checkbox("메가진화 + 기술", key=f"{k}_mymega", disabled=not can_mega)
         if not mega_form(my_set):
             st.caption(f"메가진화 + 기술: {ko(me)}은(는) 메가스톤이 없어 선택할 수 없어요.")
+        my_pivot, my_pivot_hp = None, None
+        if my_choice in my_set["moves"] and is_pivot(my_choice) and bench:
+            p1, p2 = st.columns(2)
+            pv = p1.selectbox(f"{ko(my_choice, 'moves')}(으)로 교체해 낸 포켓몬", bench + [NO_PIVOT], key=f"{k}_mypivot",
+                              format_func=lambda x: x if x == NO_PIVOT else ko(x))
+            if pv != NO_PIVOT:
+                my_pivot = pv
+                m_max = st_["my_max"].get(me, 1)
+                my_pivot_hp = p2.number_input(f"들어간 {ko(me)}의 HP (울퉁불퉁멧·까칠한피부 피해 반영, 최대 {m_max})", 0, m_max,
+                                              int(st_["my_hp"].get(me, m_max)), key=f"{k}_mypivothp")
 
         # ---- 상대 행동 ----
         known = st_["opp_moves"].get(op, [])
@@ -112,13 +131,30 @@ def render():
             opp_move = opp_choice
         opp_mega = st.checkbox("상대 메가진화", key=f"{k}_oppmega",
                                disabled=not (has_mega(op) and st_["opp_mega"] is None and opp_move))
+        opp_pivot, opp_pivot_hp = None, None
+        opp_bench = [p for p in game["opp_preview"] if p != op and p not in st_["opp_fainted"]]
+        if opp_move and is_pivot(opp_move) and st_["opp_left"] > 1:
+            q1, q2 = st.columns(2)
+            seen_now = set(st_["opp_seen"])
+            pv = q1.selectbox(f"상대가 {ko(opp_move, 'moves')}(으)로 교체해 낸 포켓몬", opp_bench + [NO_PIVOT],
+                              key=f"{k}_opppivot",
+                              format_func=lambda x: x if x == NO_PIVOT else ko(x) + ("" if x in seen_now else
+                                                                                   f" (팀 프리뷰 {game['opp_preview'].index(x) + 1}번)"))
+            if pv != NO_PIVOT:
+                opp_pivot = pv
+                opp_pivot_hp = q2.number_input(f"들어간 상대 {ko(op)}의 HP (%, 울퉁불퉁멧 등 반영)", 0, 100,
+                                               int(st_["opp_hp"].get(op, 100)), key=f"{k}_opppivothp")
 
         my_act = ({"kind": "none"} if my_choice == NONE_ACT else
                   {"kind": "switch", "target": my_choice.split("→ ")[1]} if my_choice.startswith("교체") else
                   {"kind": "move", "move": my_choice, "mega": bool(my_mega and can_mega)})
+        if my_pivot:
+            my_act["pivot"] = my_pivot
         opp_act = ({"kind": "none"} if opp_choice == NONE_ACT else
                    {"kind": "switch", "target": opp_target} if opp_choice == "교체" else
                    {"kind": "move", "move": opp_move, "mega": bool(opp_mega)})
+        if opp_pivot:
+            opp_act["pivot"] = opp_pivot
 
         # ---- 행동 순서 ----
         st.markdown("**행동 순서**")
@@ -135,8 +171,10 @@ def render():
 
         # ---- 턴 결과 ----
         st.markdown("**턴 결과**")
-        after_me = my_act["target"] if my_act["kind"] == "switch" else me
-        after_op = opp_act["target"] if opp_act["kind"] == "switch" and opp_act.get("target") else op
+        after_me = my_act["target"] if my_act["kind"] == "switch" else (my_pivot or me)
+        after_op = opp_act["target"] if opp_act["kind"] == "switch" and opp_act.get("target") else (opp_pivot or op)
+        if my_pivot or opp_pivot:
+            st.caption("교체 기술을 쓴 쪽은 새로 나온 포켓몬의 턴 후 HP를 적어 주세요.")
         r1, r2 = st.columns(2)
         a_max = st_["my_max"].get(after_me, 1)
         my_hp_new = r1.number_input(f"내 HP (수치, {ko(after_me)} 최대 {a_max})", 0, a_max,
@@ -162,10 +200,12 @@ def render():
         else:
             opp_faint = f2.checkbox("상대 포켓몬 기절", key=f"{k}_oppf")
         my_next = opp_next = None
-        alive_after = [p for p in game["picks"] if p != after_me and p not in st_["my_fainted"]]
+        alive_after = [p for p in game["picks"] if p != after_me and p not in st_["my_fainted"]
+                       and not (p == me and my_pivot and my_pivot_hp == 0)]
         if my_faint and alive_after:
             my_next = f1.selectbox("내가 다음에 낸 포켓몬", alive_after, key=f"{k}_mynext", format_func=ko)
-        opp_cands = [p for p in game["opp_preview"] if p != after_op and p not in st_["opp_fainted"]]
+        opp_cands = [p for p in game["opp_preview"] if p != after_op and p not in st_["opp_fainted"]
+                     and not (p == op and opp_pivot and opp_pivot_hp == 0)]
         if opp_faint and st_["opp_left"] > 1:
             seen = set(st_["opp_seen"])
             opp_next = f2.selectbox("상대가 다음에 낸 포켓몬", opp_cands, key=f"{k}_oppnext",
@@ -218,6 +258,10 @@ def render():
                     "my_hp": None if my_faint else int(my_hp_new), "opp_hp": None if opp_faint else int(opp_hp_new),
                     "my_status": my_status, "opp_status": opp_status, "my_faint": my_faint, "opp_faint": opp_faint,
                     "my_next": my_next, "opp_next": opp_next, "luck": luck}
+            if my_pivot:
+                turn["my_pivot_hp"] = int(my_pivot_hp)
+            if opp_pivot:
+                turn["opp_pivot_hp"] = int(opp_pivot_hp)
             if weather is not None:
                 turn["weather"] = weather
             if any(my_boosts.values()):
