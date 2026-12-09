@@ -88,6 +88,12 @@ class ChampionsData:
         self.meta: dict = load("meta")
         lp = d / "learnsets.json"
         self.learnsets: dict = json.loads(lp.read_text(encoding="utf-8")) if lp.exists() else {}
+        # Showdown 데이터에 빠져 있지만 실제 게임에서 배울 수 있는 기술 (게임 화면으로 확인한 것만 추가)
+        xp = d / "learnset_extra.json"
+        if xp.exists():
+            for sid, moves in json.loads(xp.read_text(encoding="utf-8")).items():
+                if not sid.startswith("_"):
+                    self.learnsets[sid] = sorted(set(self.learnsets.get(sid, [])) | set(moves))
 
     def get_species(self, name: str) -> dict:
         sid = to_id(name)

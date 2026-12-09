@@ -108,6 +108,21 @@ class ReplayViewBuilder:
             self.final[side] = last_state
         self.mega_mons = {side: {m.base_species for m in (self.final[side].mons.values() if self.final[side] else [])
                                  if m.mega or m.species.endswith("-Mega")} for side in ("p1", "p2")}
+        # 구애 계열 도구 고정: 턴 시작 시점에 활성 포켓몬이 나온 뒤 마지막으로 쓴 기술 {(side, turn): (포켓몬, 기술)}
+        self.last_move = {}
+        for side in ("p1", "p2"):
+            cur = None                                    # (활성 포켓몬 키, 마지막 기술)
+            for t in battle.turns:
+                active = t.state[side].active
+                if cur and cur[0] != active:
+                    cur = None
+                if cur:
+                    self.last_move[(side, t.turn)] = cur
+                act = t.actions.get(side)
+                if act and act.kind == "move" and act.name and active and act.user in ("", active):
+                    cur = (active, act.name)
+                elif act and act.kind == "switch":
+                    cur = None
 
     def _final_mon(self, side: str, key: str):
         st = self.final[side]
@@ -191,12 +206,19 @@ class ReplayViewBuilder:
                     and (my_active_state.base_species in self.mega_mons[side] or has_stone))
         if can_mega and me.item is None:
             return None
+        # 구애머리띠·구애안경·구애스카프: 나온 뒤 처음 쓴 기술만 계속 쓸 수 있다
+        available = list(me.moves.values())
+        locked = self.last_move.get((side, t.turn))
+        if locked and locked[0] == me_state.active and to_id(me.item or "").startswith("choice"):
+            only = [m for m in available if m.id == to_id(locked[1])]
+            if only:
+                available = only
         weather = {}
         if t.state.get("weather"):
             weather[_Named(t.state["weather"].upper().replace(" ", ""))] = 0
         return ViewBattle(
             battle_tag=f"replay-{side}-{t.turn}", turn=t.turn, active_pokemon=me, opponent_active_pokemon=opp,
-            team=team, opponent_team=opp_team, available_moves=list(me.moves.values()),
+            team=team, opponent_team=opp_team, available_moves=available,
             available_switches=[v for v in team.values() if not v.active and not v.fainted],
             can_mega_evolve=can_mega, weather=weather,
             side_conditions={_Named(_cond_name(c)): 0 for c in me_state.conditions},
