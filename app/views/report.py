@@ -30,9 +30,9 @@ def _act_text(a: dict) -> str:
     if not a or a.get("kind") == "none":
         return "행동 못 함"
     if a["kind"] == "switch":
-        return f"교체 → {ko(a.get('target'))}"
+        return f"일반 교체 → {ko(a.get('target'))}"
     return ("메가진화 + " if a.get("mega") else "") + ko(a.get("move"), "moves") + \
-        (f"(교체 → {ko(a['pivot'])})" if a.get("pivot") else "")
+        (f"(기술로 교체 → {ko(a['pivot'])})" if a.get("pivot") else "")
 
 
 def turn_outcomes(game: dict) -> dict:
@@ -65,7 +65,7 @@ def turn_outcomes(game: dict) -> dict:
         events += [luck[x] for x in (t.get("luck") or []) if x in luck]
         both_moves = (t.get("my") or {}).get("kind") == "move" and (t.get("opp") or {}).get("kind") == "move"
         first = (("플레이어가 먼저 행동" if t.get("first", "me") == "me" else "상대가 먼저 행동") if both_moves
-                 else "교체는 기술보다 먼저 처리됨" if "switch" in ((t.get("my") or {}).get("kind"), (t.get("opp") or {}).get("kind"))
+                 else "일반 교체는 기술보다 먼저 처리됨" if "switch" in ((t.get("my") or {}).get("kind"), (t.get("opp") or {}).get("kind"))
                  else "")
         out[t["turn"]] = {"행동": f"플레이어: {_act_text(t.get('my'))} / 상대: {_act_text(t.get('opp'))}"
                                   + (f" ({first})" if first else ""),
