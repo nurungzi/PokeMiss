@@ -1,0 +1,3 @@
+# Windows 배치 파일과 안내 문서는 ZIP으로 받아도 CRLF 줄바꿈이 유지되도록
+*.bat text eol=crlf
+실행방법.txt text eol=crlf

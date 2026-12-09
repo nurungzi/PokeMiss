@@ -1,0 +1,5 @@
+# PokeMiss 웹 앱 실행에 필요한 패키지만 (학습용 패키지는 requirements.txt)
+# PokeMiss실행.bat이 처음 실행할 때 자동으로 설치한다.
+streamlit>=1.50,<2
+numpy>=2.0
+poke-env==0.16.1
