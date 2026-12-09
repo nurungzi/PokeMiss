@@ -4,7 +4,9 @@ import streamlit as st
 from common import (GREEN, NAVY_SOFT, NAVY_SOLID, ORANGE, ORANGE_BG, ORANGE_INK, ORANGE_SOFT, ORANGE_SOLID, PURPLE, ROW_HIT,
                     CARD, bar, card, current_model, fmt_date, get_reviewer, ko, ko_text, load_game, load_settings, nav,
                     result_badge, save_game)
-from manual.record import build_log, own_sets_for
+import json
+
+from manual.record import build_log, current_state, own_sets_for
 
 
 def analyze(game: dict, model_name: str = None):
@@ -24,18 +26,92 @@ def _rec_core(rec: str) -> str:
     return ko_text(core)
 
 
+def _act_text(a: dict) -> str:
+    if not a or a.get("kind") == "none":
+        return "행동 못 함"
+    if a["kind"] == "switch":
+        return f"교체 → {ko(a.get('target'))}"
+    return ("메가진화 + " if a.get("mega") else "") + ko(a.get("move"), "moves") + \
+        (f"(교체 → {ko(a['pivot'])})" if a.get("pivot") else "")
+
+
+def turn_outcomes(game: dict) -> dict:
+    """턴마다 실제로 일어난 일 (기록 기준) {턴: {"행동", "결과", "문장"}}."""
+    party = game["party_snapshot"]
+    out = {}
+    turns = game.get("turns", [])
+    for i, t in enumerate(turns):
+        before = current_state({**game, "turns": turns[:i]}, party)
+        after = current_state({**game, "turns": turns[:i + 1]}, party)
+        me, op = before["my_active"], before["opp_active"]
+        events = []
+        for who, b_mon, label in (("my", me, "내"), ("opp", op, "상대")):
+            if b_mon in after[f"{who}_fainted"] and b_mon not in before[f"{who}_fainted"]:
+                events.append(f"{label} {ko(b_mon)} 기절")
+        if t.get("my_dragged"):
+            events.append(f"내 포켓몬이 강제로 교체됨 → {ko(t['my_dragged'])}")
+        if t.get("opp_dragged"):
+            events.append(f"상대 포켓몬이 강제로 교체됨 → {ko(t['opp_dragged'])}")
+
+        def pct(st_, who, mon):
+            if who == "my":
+                mx = st_["my_max"].get(mon, 1)
+                return round(100 * st_["my_hp"].get(mon, mx) / max(1, mx))
+            return st_["opp_hp"].get(mon, 100)
+        hp = (f"내 {ko(me)} HP {pct(before, 'my', me)}% → {pct(after, 'my', me)}%, "
+              f"상대 {ko(op)} HP {pct(before, 'opp', op)}% → {pct(after, 'opp', op)}%")
+        luck = {"my_crit": "내 공격 급소", "opp_crit": "상대 공격 급소", "my_miss": "내 공격 빗나감",
+                "opp_miss": "상대 공격 빗나감"}
+        events += [luck[x] for x in (t.get("luck") or []) if x in luck]
+        first = "내가 먼저" if t.get("first", "me") == "me" else "상대가 먼저"
+        out[t["turn"]] = {"행동": f"나: {_act_text(t.get('my'))} / 상대: {_act_text(t.get('opp'))} ({first})",
+                          "결과": hp + (" · " + ", ".join(events) if events else ""),
+                          "기절": [e for e in events if e.endswith("기절")],
+                          "남은_포켓몬": f"나 {after['my_left']} : 상대 {after['opp_left']}"}
+    return out
+
+
+def outcome_sentence(o: dict) -> str:
+    """템플릿 해설에 덧붙일 '실제로 일어난 일' 한 문장."""
+    if not o or not o.get("기절"):
+        return ""
+    return f" 실제로 이 턴에 {', '.join(x.replace(' 기절', '') for x in o['기절'])}이(가) 쓰러졌어요."
+
+
+def _ko_json(obj):
+    return json.loads(ko_text(json.dumps(obj, ensure_ascii=False)))
+
+
 def llm_items(game: dict) -> tuple[list, str]:
     """LLM에 보낼 턴 목록(이름은 한국어)과 템플릿 종합 코멘트."""
     r = game["review"]
     items = []
+    outcomes = turn_outcomes(game)
     for m in [t for t in r["turns"] if t["verdict"] in ("실수", "검토")]:
+        nxt = outcomes.get(m["turn"] + 1)
         label = m.get("severity_label") or ("결정적인 실수" if m["verdict"] == "실수" else "아쉬운 선택")
         items.append({"turn": m["turn"], "verdict_label": label, "mistake_type": m.get("mistake_type") or "",
                       "my_active": ko(m["my_active"]), "chosen": ko_text(m["chosen"]),
                       "recommended": ko_text(m["recommended"]), "recommended_name": _rec_core(m["recommended"]),
                       "value_gap": round(m["severity"], 2),
-                      "template": ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요."})
+                      "template": (ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요.")
+                      + outcome_sentence(outcomes.get(m["turn"])),
+                      "근거": _ko_json(m.get("evidence") or {}),
+                      "이번_턴_실제_결과": outcomes.get(m["turn"]),
+                      "다음_턴_실제_결과": nxt})
     return items, summary_text(r)
+
+
+def llm_flow(game: dict) -> list:
+    """종합 코멘트용 경기 흐름: 턴마다 행동·결과·판정."""
+    verdicts = {t["turn"]: t for t in game["review"]["turns"]}
+    flow = []
+    for n, o in turn_outcomes(game).items():
+        v = verdicts.get(n)
+        flow.append({"턴": n, **{k: o[k] for k in ("행동", "결과", "남은_포켓몬")},
+                     "판정": (v.get("severity_label") or v["verdict"]) if v else "평가 제외",
+                     **({"추천": ko_text(v["recommended"])} if v and v["verdict"] in ("실수", "검토") else {})})
+    return flow
 
 
 def summary_text(r: dict) -> str:
@@ -54,8 +130,12 @@ def make_llm(game: dict):
     from llm.explain import explain_game
     s = load_settings()
     items, summary = llm_items(game)
+    end = game.get("end") or {}
+    context = {"결과": game["review"]["result"], "종료_사유": end.get("reason"),
+               "내_선출": [ko(x) for x in game["picks"]], "상대_팀_프리뷰": [ko(x) for x in game["opp_preview"]],
+               "경기_흐름": llm_flow(game)}
     res = explain_game(items, summary, provider=s.get("llm_provider") or "claude", api_key=s.get("llm_key", ""),
-                       model=s.get("llm_model") or None)
+                       model=s.get("llm_model") or None, context=context)
     game["llm"] = {**res.to_dict(), "review_key": _review_key(game["review"])}
     save_game(game)
 
@@ -143,10 +223,12 @@ def render():
         card(f"<div style='font-weight:700;color:{GREEN}'>눈에 띄는 실수가 없었어요</div>"
              "<div class='pm-sub'>평가한 모든 턴이 추천 수와 같거나 차이가 작았어요.</div>")
     max_gap = max([t["severity"] for t in turns] + [1.0])
+    outcomes = turn_outcomes(game)
     for m in ranked:
         label = m.get("severity_label") or ("결정적인 실수" if m["verdict"] == "실수" else "아쉬운 선택")
         fg, bgc = SEV_STYLE[label]
-        template = ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요."
+        template = (ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요.") \
+            + outcome_sentence(outcomes.get(m["turn"]))
         llm_text = (llm or {}).get("turns", {}).get(str(m["turn"]))
         text = llm_text or f"[{label}] {m['turn']}턴: {template}"
         low = " · 신뢰도 낮음" if m["confidence"] == "낮음" else ""

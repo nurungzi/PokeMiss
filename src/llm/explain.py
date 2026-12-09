@@ -27,17 +27,30 @@ PROVIDERS = {
 }
 TIMEOUT = 60
 
-SYSTEM_PROMPT = """너는 포켓몬 챔피언스 싱글 배틀(3vs3) 복기 코치다. 사용자는 방금 끝난 경기를 돌아보는 한국어 플레이어다.
-입력으로 평가 모델이 판정한 턴들과 각 턴의 '템플릿 해설'이 JSON으로 주어진다.
-각 해설을 읽기 쉬운 자연스러운 한국어 문장으로 다시 써라.
+SYSTEM_PROMPT = """너는 포켓몬 챔피언스 싱글 배틀(3vs3, 레벨 50) 복기 코치다. 사용자는 방금 끝난 경기를 돌아보는 한국어 플레이어다.
+입력 JSON
+- context: 경기 결과, 양쪽 선출, 턴마다 실제로 일어난 일(경기_흐름)과 판정
+- turns: 평가 모델이 실수·아쉬운 선택으로 판정한 턴들. 각 턴에
+  · 판정(verdict_label), 내 선택(chosen), 추천 행동(recommended), 템플릿 해설(template)
+  · 근거: 그 턴 상황(양쪽 HP·상태·랭크·도구, 상대가 먼저 움직일 확률, 상대의 가장 위험한 공격)과
+          후보 행동별 예상 결과(예상 데미지 %, 이번 턴 쓰러뜨릴 확률 %, 교체 시 받을 피해 %)
+  · 이번_턴_실제_결과, 다음_턴_실제_결과: 기록된 실제 HP 변화·기절
+- template_summary: 템플릿 종합 코멘트
+
+할 일
+1. 턴마다 3~4문장 해설: ① 그 턴 상황을 한 줄로 짚고 ② 내 선택이 왜 위험하거나 손해였는지를 근거의 수치로 설명하고
+   ③ 추천 행동을 했다면 어떻게 됐을지 근거의 예상 결과로 보여 주고 ④ 실제 결과가 그 판단과 어떻게 이어졌는지 연결해라.
+   (예: 실제로 그 턴에 쓰러졌다면 그 사실을, 운 요소가 있었다면 그것도 구분해서)
+2. 종합 코멘트 4~5문장: 경기_흐름에서 승부가 갈린 턴, 실수들 사이의 공통점(반복되는 습관),
+   다음 경기에서 바로 써먹을 구체적인 조언 1~2개.
 
 반드시 지킬 것
-1. 판정을 바꾸지 마라. 추천 행동, 내 선택, 실수 등급(결정적인 실수/아쉬운 선택)은 입력 그대로다.
-2. 포켓몬·기술·도구 이름은 입력에 나온 한국어 표기를 글자 그대로 써라. 추천 행동 이름을 해설에 꼭 넣어라.
-3. 숫자(퍼센트·확률 등)는 입력에 있는 것만 쓰고, 새로운 숫자를 만들지 마라.
-4. 입력에 없는 사실(상대의 숨은 도구, 다음 턴 결과 등)을 지어내지 마라.
-5. 턴마다 2~3문장, 존댓말(~요체). 왜 그 선택이 위험했는지와 무엇을 했으면 좋았는지를 담아라.
-6. 종합 코멘트는 3~4문장으로, 경기 전체에서 반복된 경향과 다음 경기에서 신경 쓸 점을 말해라.
+- 판정을 바꾸지 마라. 추천 행동, 내 선택, 판정 등급은 입력 그대로다. 추천 행동 이름을 턴 해설에 꼭 넣어라.
+- 포켓몬·기술·도구 이름은 입력에 나온 한국어 표기 그대로 써라.
+- 숫자는 입력에 있는 것만 써라. 새 숫자를 계산하거나 지어내지 마라. '평가값_최선대비'와 value_gap 숫자는 직접 말하지 말고
+  "차이가 컸다/작았다"로만 표현해라.
+- 입력에 없는 사실(상대의 숨은 도구·특성, 기록에 없는 일)을 단정하지 마라. 추측이면 "~일 수 있어요"로 써라.
+- 존댓말(~요체), 친근하지만 군더더기 없이. 마크다운·이모지 없이 평문으로.
 
 출력은 다른 말 없이 JSON 하나만:
 {"turns": [{"turn": 턴 번호, "text": "해설"}], "summary": "종합 코멘트"}"""
@@ -152,16 +165,16 @@ def _parse_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
-def check_turn_text(text: str, item: dict) -> Optional[str]:
+def check_turn_text(text: str, item: dict, context_numbers: Optional[set] = None) -> Optional[str]:
     """LLM 해설이 규칙을 지켰는지 검사. 문제가 있으면 이유를, 없으면 None."""
     if not text or len(text) < 10:
         return "비어 있음"
-    if len(text) > 600:
+    if len(text) > 900:
         return "너무 김"
     rec = item.get("recommended_name") or ""
     if rec and rec not in text:
         return f"추천 행동 '{rec}'이 빠짐"
-    allowed = _numbers(json.dumps(item, ensure_ascii=False))
+    allowed = _numbers(json.dumps(item, ensure_ascii=False)) | (context_numbers or set())
     extra = {n for n in _numbers(text) if n not in allowed}
     if extra:
         return f"입력에 없는 숫자 {sorted(extra)}"
@@ -169,14 +182,15 @@ def check_turn_text(text: str, item: dict) -> Optional[str]:
 
 
 def explain_game(items: list[dict], summary: str, provider: str, api_key: str,
-                 model: Optional[str] = None) -> ExplainResult:
+                 model: Optional[str] = None, context: Optional[dict] = None) -> ExplainResult:
     """items: [{"turn", "verdict_label", "mistake_type", "my_active", "chosen", "recommended", "recommended_name",
                 "value_gap", "template"}] (이름은 이미 한국어로 바뀐 상태)
     summary: 템플릿 종합 코멘트."""
     model = model or PROVIDERS[provider][1]
-    payload = {"turns": items, "template_summary": summary}
+    payload = {"context": context or {}, "turns": items, "template_summary": summary}
     t0 = time.time()
-    raw = call_llm(provider, api_key, model, SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False, indent=1))
+    raw = call_llm(provider, api_key, model, SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False, indent=1),
+                   max_tokens=3000)
     res = ExplainResult(provider=provider, model=model, seconds=time.time() - t0)
     try:
         data = _parse_json(raw)
@@ -187,9 +201,10 @@ def explain_game(items: list[dict], summary: str, provider: str, api_key: str,
         res.summary, res.summary_fallback = summary, True
         return res
     got = {int(t.get("turn", -1)): str(t.get("text", "")).strip() for t in data.get("turns", []) if isinstance(t, dict)}
+    ctx_nums = _numbers(json.dumps(context or {}, ensure_ascii=False))   # 경기 흐름의 다른 턴 수치는 연결 설명에 써도 됨
     for it in items:
         text = got.get(int(it["turn"]), "")
-        problem = check_turn_text(text, it)
+        problem = check_turn_text(text, it, ctx_nums)
         if problem:
             res.turns[str(it["turn"])] = it["template"]
             res.fallback.append(it["turn"])
@@ -197,7 +212,7 @@ def explain_game(items: list[dict], summary: str, provider: str, api_key: str,
             res.turns[str(it["turn"])] = text
     s = str(data.get("summary", "")).strip()
     allowed = _numbers(json.dumps(payload, ensure_ascii=False))
-    if not s or len(s) > 800 or ({n for n in _numbers(s)} - allowed):
+    if not s or len(s) > 1200 or ({n for n in _numbers(s)} - allowed):
         res.summary, res.summary_fallback = summary, True
     else:
         res.summary = s

@@ -66,6 +66,9 @@ def test_review_runs_with_known_party():
     r = rv.review(build_log(GAME, PARTY), side="p1", own_sets=own_sets_for(GAME, PARTY))
     assert len(r.turns) >= 2, r.turns
     assert r.turns[0].chosen.startswith("메가진화")
+    ev = r.turns[0].evidence                     # LLM 해설 근거: 상황 + 후보 행동별 예상 결과
+    assert ev.get("후보_행동") and "상대의_가장_위험한_공격" in ev, ev
+    assert any(o.get("역할", "").find("내 선택") >= 0 for o in ev["후보_행동"])
 
 
 def test_pivot_moves_switch_mid_turn():

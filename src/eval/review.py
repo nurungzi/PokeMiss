@@ -57,6 +57,7 @@ class TurnReview:
     luck: list = field(default_factory=list)
     severity_label: str = ""      # 결정적인 실수 / 아쉬운 선택 / ""
     mistake_type: str = ""        # 실수 유형 (불리한 상성에서 교체하지 않음 등)
+    evidence: dict = field(default_factory=dict)   # 해설 근거 (상황·후보 행동별 예상 결과) — LLM 해설용
 
 
 @dataclass
@@ -73,6 +74,20 @@ class BattleReview:
 
     def to_dict(self):
         return asdict(self)
+
+
+def _item_name(item) -> Optional[str]:
+    if not item:
+        return None
+    it = _data().items.get(to_id(item))
+    return it["name"] if it else str(item)
+
+
+def _ability_name(ab) -> Optional[str]:
+    if not ab:
+        return None
+    a = _data().abilities.get(to_id(ab))
+    return a["name"] if a else str(ab)
 
 
 def _action_label(view, a: int) -> str:
@@ -142,6 +157,80 @@ class Reviewer:
             or mid in {"roost", "recover", "slackoff", "softboiled", "moonlight", "synthesis", "morningsun",
                        "shoreup", "milkdrink"}
         return None if modeled else mv["name"]
+
+    # ---------------- 해설 근거 (LLM 해설용 구조화 데이터) ----------------
+    def _evidence(self, view, chosen: int, best: int, dqn: int, q, mask, threat) -> dict:
+        """판정에 쓴 계산을 해설 근거로 정리한다. 숫자는 모두 이 계산에서 나온 것만 쓴다."""
+        data = _data()
+        me_p, opp_p = view.active_pokemon, view.opponent_active_pokemon
+        me = own_mon(me_p, data)
+        opp = opponent_mon(opp_p, data)
+        f_opp, f_me = field_for(view, True), field_for(view, False)
+        known = [to_id(m) for m in (opp_p.moves or {})]
+        t_dmg, t_ko, t_move = threat
+
+        def boosts(p):
+            return {k: int(v) for k, v in (p.boosts or {}).items() if v}
+
+        def eff_word(e):
+            return None if e is None else ("효과 없음" if e == 0 else "효과가 별로" if e < 1 else
+                                           "효과가 굉장함" if e > 1 else "보통")
+
+        legal = [i for i in range(len(mask)) if mask[i] > 0]
+        best_q = max(float(q[i]) for i in legal)
+        top = sorted(legal, key=lambda i: -float(q[i]))[:3]
+        cand = []
+        for a in [chosen, best] + top:
+            if a not in cand:
+                cand.append(a)
+        options = []
+        for a in cand[:4]:
+            o = {"행동": _action_label(view, a), "평가값_최선대비": round(float(q[a]) - best_q, 2),
+                 "역할": ("내 선택" if a == chosen else "") + (" 추천" if a == best else "")
+                 + (" DQN 1순위" if a == dqn else "")}
+            try:
+                if a < 8:
+                    m = move_slots(view)[a % 4]
+                    mid = to_id(m.id)
+                    mv = data.moves.get(mid, {})
+                    att = own_mon(me_p, data, as_mega=a >= 4)
+                    o["분류"] = {"Physical": "물리", "Special": "특수", "Status": "변화"}.get(mv.get("category"), "")
+                    o["우선도"] = int(mv.get("priority", 0))
+                    if mv.get("category") != "Status":
+                        dmg, ko = self.brain.expected_damage(att, opp, mid, f_opp)
+                        o["예상_데미지_퍼센트"] = round(100 * dmg / max(1, opp.max_hp))
+                        o["이번_턴_쓰러뜨릴_확률_퍼센트"] = round(100 * ko)
+                        o["상성"] = eff_word(data.effectiveness(mv["type"], opp.types))
+                    if a >= 4:
+                        o["메가진화"] = True
+                else:
+                    p = bench_slots(view)[a - 8]
+                    inc = own_mon(p, data)
+                    dmg2, ko2, mv2 = self.brain.best_threat(opp, inc, known, f_me)
+                    o["교체_대상_HP_퍼센트"] = round(100 * p.current_hp_fraction)
+                    o["교체해서_받을_예상_데미지_퍼센트"] = round(100 * dmg2 / max(1, inc.max_hp))
+                    o["교체해서_쓰러질_확률_퍼센트"] = round(100 * ko2)
+                    if mv2:
+                        o["교체해서_받을_상대_기술"] = _move_name(view, mv2)
+            except Exception:
+                pass
+            options.append(o)
+        bench = [{"포켓몬": _name(view, p.species), "HP_퍼센트": round(100 * p.current_hp_fraction)}
+                 for p in bench_slots(view) if p is not None]
+        return {
+            "내_포켓몬": {"이름": _name(view, me_p.species), "HP_퍼센트": round(100 * me_p.current_hp_fraction),
+                       "도구": _item_name(me_p.item), "특성": _ability_name(me_p.ability),
+                       "상태이상": str(me_p.status.name).lower() if me_p.status else None, "랭크": boosts(me_p)},
+            "상대_포켓몬": {"이름": _name(view, opp_p.species), "HP_퍼센트": round(100 * opp_p.current_hp_fraction),
+                        "상태이상": str(opp_p.status.name).lower() if opp_p.status else None, "랭크": boosts(opp_p),
+                        "드러난_기술": [_move_name(view, m) for m in known], "드러난_도구": _item_name(opp_p.item)},
+            "상대가_먼저_움직일_확률_퍼센트": round(100 * self.brain.p_opponent_first(me, opp, 0, 0, f_me)),
+            "상대의_가장_위험한_공격": {"기술": _move_name(view, t_move) if t_move else None,
+                                 "나에게_줄_예상_데미지_퍼센트": round(100 * t_dmg / max(1, me.max_hp)),
+                                 "나를_쓰러뜨릴_확률_퍼센트": round(100 * t_ko)},
+            "내_대기_포켓몬": bench,
+            "후보_행동": options,
+        }
 
     # ---------------- 해설 근거 ----------------
     def _reasons(self, view, chosen: int, best: int, threat) -> list[str]:
@@ -334,13 +423,17 @@ class Reviewer:
             if unmodeled and verdict == "검토":
                 reasons.append(f"{unmodeled}의 효과(상대 행동 유도·시간 벌기 등)는 평가 모델이 충분히 반영하지 못해서 "
                                f"실수로 단정하지 않았어요.")
+            try:      # 모든 평가 턴에 근거를 남긴다 (LLM 종합 코멘트가 경기 흐름을 볼 수 있게)
+                evidence = self._evidence(view, a, h_pick, d_pick, q, mask, threat)
+            except Exception:
+                evidence = {}
             turns.append(TurnReview(
                 turn=t.turn, my_active=_name(view, me_m.species), my_hp=round(me_m.current_hp_fraction, 2),
                 opp_active=_name(view, op_m.species), opp_hp=round(op_m.current_hp_fraction, 2),
                 chosen=_action_label(view, a), recommended=_action_label(view, h_pick),
                 dqn_pick=_action_label(view, d_pick), verdict=verdict, severity=round(max(0.0, gap), 3),
                 confidence="낮음" if (switch_related or unmodeled) else "보통", reasons=reasons, luck=self._luck(t.events, side),
-                severity_label=sev_label, mistake_type=mtype,
+                severity_label=sev_label, mistake_type=mtype, evidence=evidence,
             ))
         mistakes = sorted([x for x in turns if x.verdict == "실수"], key=lambda x: -x.severity)[:3]
         counts = Counter(x.verdict for x in turns)

@@ -36,7 +36,7 @@ KO_EXTRA = {
                 "tatsugiri": "싸리용(젖힌 모습)", "tatsugiridroopy": "싸리용(늘어진 모습)",
                 "tatsugiristretchy": "싸리용(뻗은 모습)", "tatsugiricurlymega": "메가싸리용(젖힌 모습)",
                 "tatsugiridroopymega": "메가싸리용(늘어진 모습)", "tatsugiristretchymega": "메가싸리용(뻗은 모습)"},
-    "moves": {},
+    "moves": {"brickbreak": "깨트리기"},   # 게임 화면 기준 (PokeAPI에는 예전 이름 '깨뜨리다')
     "items": {"leek": "대파"},
     "abilities": {"embodyaspectcornerstone": "면영활성(주춧돌)", "embodyaspecthearthflame": "면영활성(화덕)",
                   "embodyaspectteal": "면영활성(벽록)", "embodyaspectwellspring": "면영활성(우물)"},

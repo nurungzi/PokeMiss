@@ -90,7 +90,12 @@ class HeuristicBrain:
         if attacker.ability_id == "compoundeyes":
             acc = min(1.0, acc * 1.3)
         dmg = mean(res.rolls) * res.hits
-        return min(dmg, defender.hp) * acc, res.ko_chance(1) * acc
+        ko = res.ko_chance(1)
+        # 기합의띠·옹골참: HP가 가득일 때 한 번 맞는 공격으로는 쓰러지지 않고 1 남는다 (연속기는 예외)
+        full = defender.hp is None or defender.hp >= defender.max_hp
+        if full and res.hits == 1 and (defender.item_id == "focussash" or defender.ability_id == "sturdy"):
+            return min(dmg, defender.max_hp - 1) * acc, 0.0
+        return min(dmg, defender.hp) * acc, ko * acc
 
     def threat_moves(self, attacker: Mon, known_moves: list[str]) -> list[str]:
         """상대가 쓸 수 있다고 볼 공격기: 드러난 기술 + 자속 대표 기술."""
