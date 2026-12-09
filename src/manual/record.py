@@ -267,6 +267,21 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
                         L.append(f"|-damage|{side}a: {out}|{hp_text(side, out)}")
                 cur[side] = a["pivot"]
                 L.append(switch_line(side, cur[side]))
+        # 3-2) 강제 교체 (드래곤테일·울부짖기·레드카드 등): 밀려난 포켓몬 HP → 끌려 나온 포켓몬
+        for side, who in (("p1", "my"), ("p2", "opp")):
+            if t.get(f"{who}_dragged"):
+                out, dhp = cur[side], t.get(f"{who}_dragged_hp")
+                if dhp is not None:
+                    if side == "p1":
+                        my_hp[out] = int(dhp)
+                    else:
+                        opp_hp[out] = int(dhp)
+                    if int(dhp) == 0:
+                        L += [f"|-damage|{side}a: {out}|0 fnt", f"|faint|{side}a: {out}"]
+                    else:
+                        L.append(f"|-damage|{side}a: {out}|{hp_text(side, out)}")
+                cur[side] = t[f"{who}_dragged"]
+                L.append(switch_line(side, cur[side]).replace("|switch|", "|drag|", 1))
         # 4) 턴 결과
         if t.get("weather") is not None:
             L.append(f"|-weather|{t['weather'] or 'none'}")
@@ -363,6 +378,17 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                 st[f"{who}_active"] = side_act["pivot"]
                 if who == "opp" and side_act["pivot"] not in st["opp_seen"]:
                     st["opp_seen"].append(side_act["pivot"])
+        for who in ("my", "opp"):
+            if t.get(f"{who}_dragged"):
+                out = st[f"{who}_active"]
+                dhp = t.get(f"{who}_dragged_hp")
+                if dhp is not None:
+                    st[f"{who}_hp"][out] = int(dhp)
+                    if int(dhp) == 0:
+                        st[f"{who}_fainted"].add(out)
+                st[f"{who}_active"] = t[f"{who}_dragged"]
+                if who == "opp" and t["opp_dragged"] not in st["opp_seen"]:
+                    st["opp_seen"].append(t["opp_dragged"])
         if t.get("weather") is not None:
             st["weather"] = t["weather"] or None
         a, o = st["my_active"], st["opp_active"]

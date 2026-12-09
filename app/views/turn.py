@@ -13,6 +13,11 @@ NO_PIVOT = "교체 안 됨"
 PIVOT_EXCLUDE = {"revivalblessing"}
 
 
+def forces_switch(move) -> bool:
+    """드래곤테일·배대뒤치기·울부짖기·날려버리기: 맞은 쪽을 강제로 교체시킨다."""
+    return bool(move_info(move).get("forceSwitch")) if move else False
+
+
 def is_pivot(move) -> bool:
     info = move_info(move) if move else {}
     return bool(info.get("selfSwitch")) and to_id(move) not in PIVOT_EXCLUDE
@@ -27,6 +32,10 @@ def _turn_text(t: dict) -> str:
         return (("메가 + " if a.get("mega") else "") + (ko(a.get("move"), "moves") or "?")
                 + (f" → {ko(a['pivot'])}" if a.get("pivot") else ""))
     extra = []
+    if t.get("my_dragged"):
+        extra.append(f"내 포켓몬 강제 교체 → {ko(t['my_dragged'])}")
+    if t.get("opp_dragged"):
+        extra.append(f"상대 포켓몬 강제 교체 → {ko(t['opp_dragged'])}")
     if t.get("my_faint"):
         extra.append("내 포켓몬 기절")
     if t.get("opp_faint"):
@@ -173,8 +182,37 @@ def render():
         st.markdown("**턴 결과**")
         after_me = my_act["target"] if my_act["kind"] == "switch" else (my_pivot or me)
         after_op = opp_act["target"] if opp_act["kind"] == "switch" and opp_act.get("target") else (opp_pivot or op)
-        if my_pivot or opp_pivot:
-            st.caption("교체 기술을 쓴 쪽은 새로 나온 포켓몬의 턴 후 HP를 적어 주세요.")
+
+        # ---- 강제 교체 (드래곤테일·울부짖기·레드카드·탈출버튼 등) ----
+        g1, g2 = st.columns(2)
+        my_drag = my_drag_hp = opp_drag = opp_drag_hp = None
+        my_bench_now = [p for p in game["picks"] if p != after_me and p not in st_["my_fainted"]
+                        and not (p == me and my_pivot and my_pivot_hp == 0)]
+        if my_bench_now and g1.checkbox(
+                "내 포켓몬이 강제로 교체됨" + (" (상대 기술)" if forces_switch(opp_act.get("move")) else ""),
+                value=forces_switch(opp_act.get("move")), key=f"{k}_mydrag_on",
+                help="드래곤테일·배대뒤치기·울부짖기·날려버리기, 상대 레드카드, 내 탈출버튼 등"):
+            my_drag = g1.selectbox("강제로 나온 내 포켓몬", my_bench_now, key=f"{k}_mydrag", format_func=ko)
+            d_max = st_["my_max"].get(after_me, 1)
+            my_drag_hp = g1.number_input(f"밀려난 {ko(after_me)}의 HP (공격 피해 반영, 최대 {d_max})", 0, d_max,
+                                         int(st_["my_hp"].get(after_me, d_max)), key=f"{k}_mydraghp")
+        opp_bench_now = [p for p in game["opp_preview"] if p != after_op and p not in st_["opp_fainted"]
+                         and not (p == op and opp_pivot and opp_pivot_hp == 0)]
+        if st_["opp_left"] > 1 and g2.checkbox(
+                "상대 포켓몬이 강제로 교체됨" + (" (내 기술)" if forces_switch(my_act.get("move")) else ""),
+                value=forces_switch(my_act.get("move")), key=f"{k}_oppdrag_on",
+                help="드래곤테일·배대뒤치기·울부짖기·날려버리기, 내 레드카드, 상대 탈출버튼 등"):
+            seen_d = set(st_["opp_seen"])
+            opp_drag = g2.selectbox("강제로 나온 상대 포켓몬", opp_bench_now, key=f"{k}_oppdrag",
+                                    format_func=lambda x: ko(x) + ("" if x in seen_d else
+                                                                   f" (팀 프리뷰 {game['opp_preview'].index(x) + 1}번)"))
+            opp_drag_hp = g2.number_input(f"밀려난 상대 {ko(after_op)}의 HP (%, 공격 피해 반영)", 0, 100,
+                                          int(st_["opp_hp"].get(after_op, 100)), key=f"{k}_oppdraghp")
+        drag_out_me, drag_out_op = after_me, after_op
+        after_me = my_drag or after_me
+        after_op = opp_drag or after_op
+        if my_pivot or opp_pivot or my_drag or opp_drag:
+            st.caption("교체되어 새로 나온 포켓몬의 턴 후 HP를 아래에 적어 주세요.")
         r1, r2 = st.columns(2)
         a_max = st_["my_max"].get(after_me, 1)
         my_hp_new = r1.number_input(f"내 HP (수치, {ko(after_me)} 최대 {a_max})", 0, a_max,
@@ -201,11 +239,13 @@ def render():
             opp_faint = f2.checkbox("상대 포켓몬 기절", key=f"{k}_oppf")
         my_next = opp_next = None
         alive_after = [p for p in game["picks"] if p != after_me and p not in st_["my_fainted"]
-                       and not (p == me and my_pivot and my_pivot_hp == 0)]
+                       and not (p == me and my_pivot and my_pivot_hp == 0)
+                       and not (p == drag_out_me and my_drag and my_drag_hp == 0)]
         if my_faint and alive_after:
             my_next = f1.selectbox("내가 다음에 낸 포켓몬", alive_after, key=f"{k}_mynext", format_func=ko)
         opp_cands = [p for p in game["opp_preview"] if p != after_op and p not in st_["opp_fainted"]
-                     and not (p == op and opp_pivot and opp_pivot_hp == 0)]
+                     and not (p == op and opp_pivot and opp_pivot_hp == 0)
+                     and not (p == drag_out_op and opp_drag and opp_drag_hp == 0)]
         if opp_faint and st_["opp_left"] > 1:
             seen = set(st_["opp_seen"])
             opp_next = f2.selectbox("상대가 다음에 낸 포켓몬", opp_cands, key=f"{k}_oppnext",
@@ -262,6 +302,10 @@ def render():
                 turn["my_pivot_hp"] = int(my_pivot_hp)
             if opp_pivot:
                 turn["opp_pivot_hp"] = int(opp_pivot_hp)
+            if my_drag:
+                turn["my_dragged"], turn["my_dragged_hp"] = my_drag, int(my_drag_hp)
+            if opp_drag:
+                turn["opp_dragged"], turn["opp_dragged_hp"] = opp_drag, int(opp_drag_hp)
             if weather is not None:
                 turn["weather"] = weather
             if any(my_boosts.values()):

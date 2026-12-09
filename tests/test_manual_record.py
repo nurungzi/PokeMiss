@@ -88,6 +88,24 @@ def test_pivot_moves_switch_mid_turn():
     assert tyr
 
 
+def test_forced_switch_records_both_mons():
+    """드래곤테일: 맞은 포켓몬의 HP와 끌려 나온 포켓몬이 둘 다 기록되고, 끌려 나온 건 선택한 행동이 아님."""
+    mine = [s["species"] for s in PARTY["sets"]]
+    game = {"picks": mine[:3], "opp_preview": OPP, "opp_lead": OPP[0], "turns": [
+        {"turn": 1, "my": {"kind": "move", "move": "Earthquake"}, "opp": {"kind": "move", "move": "Dragon Tail"},
+         "first": "me", "opp_hp": 40, "my_dragged": mine[2], "my_dragged_hp": 60, "my_hp": None,
+         "opp_dragged": None},
+        {"turn": 2, "my": {"kind": "move", "move": "Earthquake"}, "opp": {"kind": "move", "move": "Dragon Tail"},
+         "first": "me", "opp_hp": 10, "my_hp": 100},
+    ], "end": {"winner": "me", "reason": "x"}}
+    st = current_state(game, PARTY)
+    assert st["my_active"] == mine[2] and st["my_hp"][mine[0]] == 60 and st["my_hp"][mine[2]] == 100, st
+    b = parse_log(build_log(game, PARTY))
+    assert b.turns[0].actions["p1"].kind == "move"
+    assert b.turns[1].state["p1"].active == mine[2], b.turns[1].state["p1"].active
+    assert abs(b.turns[1].state["p1"].mons[mine[0]].hp - 60 / st["my_max"][mine[0]]) < 0.01
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:
