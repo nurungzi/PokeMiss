@@ -106,6 +106,34 @@ def test_forced_switch_records_both_mons():
     assert abs(b.turns[1].state["p1"].mons[mine[0]].hp - 60 / st["my_max"][mine[0]]) < 0.01
 
 
+def test_boosts_persist_and_baton_pass():
+    """랭크는 다시 입력하지 않아도 유지되고, 바톤터치로 넘어가며, 교체하면 초기화된다."""
+    mine = [s["species"] for s in PARTY["sets"]]
+    mv = lambda m, **kw: {"kind": "move", "move": m, **kw}  # noqa: E731
+    game = {"picks": mine[:3], "opp_preview": OPP, "opp_lead": OPP[0], "turns": [
+        {"turn": 1, "my": mv("Swords Dance"), "opp": mv("Protect"), "first": "me", "my_hp": 100, "opp_hp": 100,
+         "my_boosts": {"atk": 2, "def": 0, "spa": 0, "spd": 0, "spe": 0}},
+        {"turn": 2, "my": mv("Swords Dance"), "opp": mv("Protect"), "first": "me", "my_hp": 100, "opp_hp": 100,
+         "my_boosts": {"atk": 4, "def": 0, "spa": 0, "spd": 0, "spe": 0}},
+        {"turn": 3, "my": mv("Earthquake"), "opp": mv("Protect"), "first": "me", "my_hp": 100, "opp_hp": 100},
+        {"turn": 4, "my": mv("Baton Pass", pivot=mine[1]), "opp": mv("Protect"), "first": "me", "my_hp": 100,
+         "opp_hp": 100},
+    ], "end": {"winner": "me", "reason": "x"}}
+    st = current_state(game, PARTY)
+    assert st["my_active"] == mine[1] and st["my_boosts"].get(mine[1]) == {"atk": 4}, st["my_boosts"]
+    assert mine[0] not in st["my_boosts"]
+    b = parse_log(build_log(game, PARTY))
+    assert b.turns[2].state["p1"].mons[mine[0]].boosts.get("atk") == 4      # 3턴 시작: 다시 입력 안 해도 +4
+    game["turns"].append({"turn": 5, "my": {"kind": "switch", "target": mine[2]}, "opp": mv("Protect"),
+                          "first": "me", "my_hp": 100, "opp_hp": 100})
+    st = current_state(game, PARTY)
+    assert not st["my_boosts"].get(mine[1]) and not st["my_boosts"].get(mine[2])
+    game["turns"].append({"turn": 6, "my": mv("Earthquake"), "opp": mv("Protect"), "first": "me", "my_hp": 100,
+                          "opp_hp": 100})
+    b = parse_log(build_log(game, PARTY))
+    assert b.turns[4].state["p1"].mons[mine[1]].boosts.get("atk") == 4      # 5턴 시작: 바톤터치로 받은 +4
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

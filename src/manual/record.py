@@ -194,6 +194,7 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
     cur = {"p1": game["picks"][0], "p2": game["opp_lead"]}
     form = {"p1": {}, "p2": {}}                 # 메가진화 후 이름
     status = {"p1": {}, "p2": {}}
+    boosts = {"p1": {}, "p2": {}}               # 활성 포켓몬의 현재 랭크 (바톤터치로 넘겨줄 때 사용)
 
     def disp(side, name):
         return form[side].get(name, name)
@@ -265,8 +266,14 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
                         L += [f"|-damage|{side}a: {out}|0 fnt", f"|faint|{side}a: {out}"]
                     else:
                         L.append(f"|-damage|{side}a: {out}|{hp_text(side, out)}")
+                passed = boosts[side].pop(out, {}) if to_id(a["move"]) == "batonpass" else {}
+                boosts[side].pop(out, None)
                 cur[side] = a["pivot"]
                 L.append(switch_line(side, cur[side]))
+                for stat, v in passed.items():        # 바톤터치: 랭크를 그대로 넘겨받음
+                    L.append(f"|-setboost|{side}a: {cur[side]}|{stat}|{int(v)}")
+                if passed:
+                    boosts[side][cur[side]] = dict(passed)
         # 3-2) 강제 교체 (드래곤테일·울부짖기·레드카드 등): 밀려난 포켓몬 HP → 끌려 나온 포켓몬
         for side, who in (("p1", "my"), ("p2", "opp")):
             if t.get(f"{who}_dragged"):
@@ -311,6 +318,8 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
                 L.append(f"|-curestatus|{side}a: {name}|")
             for stat, v in (t.get(boosts_key) or {}).items():
                 L.append(f"|-setboost|{side}a: {name}|{stat}|{int(v)}")
+            if t.get(boosts_key) is not None:
+                boosts[side][name] = {k: int(v) for k, v in t[boosts_key].items() if int(v)}
         if t.get("opp_item"):
             L.append(f"|-item|p2a: {cur['p2']}|{t['opp_item']}")
         if t.get("opp_ability"):
@@ -353,10 +362,12 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
           "my_hp": {n: max_hp[n] for n in game["picks"]}, "my_max": max_hp, "opp_hp": {},
           "my_status": {}, "opp_status": {}, "my_fainted": set(), "opp_fainted": set(),
           "opp_seen": [game.get("opp_lead")] if game.get("opp_lead") else [], "opp_moves": {},
-          "my_mega": None, "opp_mega": None, "weather": None}
+          "my_mega": None, "opp_mega": None, "weather": None,
+          "my_boosts": {}, "opp_boosts": {}}   # 포켓몬별 현재 랭크 (교체·기절하면 초기화, 바톤터치는 넘겨줌)
     for t in game.get("turns", []):
         for who, side_act in (("my", t.get("my") or {}), ("opp", t.get("opp") or {})):
             if side_act.get("kind") == "switch" and side_act.get("target"):
+                st[f"{who}_boosts"].pop(st[f"{who}_active"], None)
                 st[f"{who}_active"] = side_act["target"]
                 if who == "opp" and side_act["target"] not in st["opp_seen"]:
                     st["opp_seen"].append(side_act["target"])
@@ -370,6 +381,9 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
             side_act = t.get(who) or {}
             if side_act.get("kind") == "move" and side_act.get("pivot"):
                 out = st[f"{who}_active"]
+                passed = st[f"{who}_boosts"].pop(out, {})
+                if to_id(side_act.get("move")) == "batonpass" and passed:
+                    st[f"{who}_boosts"][side_act["pivot"]] = dict(passed)
                 php = t.get(f"{who}_pivot_hp")
                 if php is not None:
                     st[f"{who}_hp"][out] = int(php)
@@ -381,6 +395,7 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
         for who in ("my", "opp"):
             if t.get(f"{who}_dragged"):
                 out = st[f"{who}_active"]
+                st[f"{who}_boosts"].pop(out, None)
                 dhp = t.get(f"{who}_dragged_hp")
                 if dhp is not None:
                     st[f"{who}_hp"][out] = int(dhp)
@@ -392,6 +407,11 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
         if t.get("weather") is not None:
             st["weather"] = t["weather"] or None
         a, o = st["my_active"], st["opp_active"]
+        for who, mon in (("my", a), ("opp", o)):
+            if t.get(f"{who}_boosts") is not None:
+                st[f"{who}_boosts"][mon] = {k: int(v) for k, v in t[f"{who}_boosts"].items() if int(v)}
+            if t.get(f"{who}_faint"):
+                st[f"{who}_boosts"].pop(mon, None)
         if t.get("my_faint"):
             st["my_hp"][a] = 0
             st["my_fainted"].add(a)

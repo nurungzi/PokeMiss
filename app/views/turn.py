@@ -13,6 +13,13 @@ NO_PIVOT = "교체 안 됨"
 PIVOT_EXCLUDE = {"revivalblessing"}
 
 
+BOOST_STATS = ("atk", "def", "spa", "spd", "spe")
+
+
+def boost_text(b: dict) -> str:
+    return " · ".join(f"{STAT_KO[k]} {v:+d}" for k, v in (b or {}).items() if v)
+
+
 def forces_switch(move) -> bool:
     """드래곤테일·배대뒤치기·울부짖기·날려버리기: 맞은 쪽을 강제로 교체시킨다."""
     return bool(move_info(move).get("forceSwitch")) if move else False
@@ -77,12 +84,14 @@ def render():
         with c1:
             card(f"<div class='pm-sub'>내 포켓몬 · 남은 포켓몬 {st_['my_left']} / 3</div>"
                  f"<div style='font-size:1.2rem;font-weight:700'>{ko((st_['my_mega'] == me and mega_form(by_name[me])) or me)}</div>"
-                 f"<div class='pm-sub'>HP {my_hp} / {my_max} · {STATUS_KO[st_['my_status'].get(me)]}</div>"
+                 f"<div class='pm-sub'>HP {my_hp} / {my_max} · {STATUS_KO[st_['my_status'].get(me)]}"
+                 f"{' · 랭크 ' + boost_text(st_['my_boosts'].get(me)) if st_['my_boosts'].get(me) else ''}</div>"
                  f"{bar(my_hp, my_max, NAVY)}")
         with c2:
             card(f"<div class='pm-sub'>상대 포켓몬 · 남은 포켓몬 {st_['opp_left']} / 3</div>"
                  f"<div style='font-size:1.2rem;font-weight:700'>{ko(op)}{' (메가)' if st_['opp_mega'] == op else ''}</div>"
-                 f"<div class='pm-sub'>HP {opp_hp}% · {STATUS_KO[st_['opp_status'].get(op)]} · 날씨: {WEATHER_KO[st_['weather']]}</div>"
+                 f"<div class='pm-sub'>HP {opp_hp}% · {STATUS_KO[st_['opp_status'].get(op)]} · 날씨: {WEATHER_KO[st_['weather']]}"
+                 f"{' · 랭크 ' + boost_text(st_['opp_boosts'].get(op)) if st_['opp_boosts'].get(op) else ''}</div>"
                  f"{bar(opp_hp, 100, ORANGE)}")
 
         over = st_["my_left"] == 0 or st_["opp_left"] == 0
@@ -252,22 +261,37 @@ def render():
                                     format_func=lambda p: ko(p) + ("" if p in seen else
                                                                f" (팀 프리뷰 {game['opp_preview'].index(p) + 1}번)"))
 
-        weather, opp_item, opp_ability, luck = None, "", "", []
-        my_boosts, opp_boosts = {}, {}
+        # ---- 랭크 변화: 교체·기절 전까지 그대로 이어지고, 바톤터치는 넘겨받는다 ----
+        def carried(who, before, after, pivot_move):
+            cur = st_[f"{who}_boosts"]
+            if after == before:
+                return dict(cur.get(before, {}))
+            if pivot_move and to_id(pivot_move) == "batonpass":
+                return dict(cur.get(before, {}))
+            return {}
+        carry_me = carried("my", me, after_me, my_act.get("move") if my_pivot else None)
+        carry_op = carried("opp", op, after_op, opp_act.get("move") if opp_pivot else None)
+        my_boosts, opp_boosts = dict(carry_me), dict(carry_op)
         if not settings.get("quick_mode"):
-            with st.expander("선택 입력 — 랭크 변화 · 날씨 · 드러난 도구·특성 · 급소·빗나감"):
+            label = "랭크 변화 — 턴이 끝난 뒤 현재 랭크 (교체·기절 전까지 자동으로 유지돼요)"
+            with st.expander(label + (f" · 지금: 나 {boost_text(carry_me) or '없음'} / 상대 {boost_text(carry_op) or '없음'}"
+                                      if carry_me or carry_op else ""), expanded=bool(carry_me or carry_op)):
+                for who, store, carry, mon in (("내", my_boosts, carry_me, after_me), ("상대", opp_boosts, carry_op, after_op)):
+                    st.caption(f"{who} {ko(mon)}")
+                    bc = st.columns(5)
+                    for j, stat in enumerate(BOOST_STATS):
+                        store[stat] = int(bc[j].number_input(f"{who} {STAT_KO[stat]}", -6, 6, int(carry.get(stat, 0)),
+                                                             key=f"{k}_{who}_{stat}_{mon}"))
+
+        weather, opp_item, opp_ability, luck = None, "", "", []
+        if not settings.get("quick_mode"):
+            with st.expander("선택 입력 — 날씨 · 드러난 도구·특성 · 급소·빗나감"):
                 wkeys = list(WEATHER_KO)
                 w = st.selectbox("날씨", wkeys, index=wkeys.index(st_["weather"]), format_func=lambda x: WEATHER_KO[x],
                                  key=f"{k}_w")
                 weather = w if w != st_["weather"] else None
                 if weather is None and w is None and st_["weather"] is not None:
                     weather = ""
-                if st.checkbox("랭크 변화 입력 (턴이 끝난 뒤 현재 랭크)", key=f"{k}_boost_on"):
-                    for who, store in (("내", my_boosts), ("상대", opp_boosts)):
-                        bc = st.columns(5)
-                        for j, stat in enumerate(("atk", "def", "spa", "spd", "spe")):
-                            v = bc[j].number_input(f"{who} {STAT_KO[stat]}", -6, 6, 0, key=f"{k}_{who}_{stat}")
-                            store[stat] = v
                 d1, d2 = st.columns(2)
                 opp_item = d1.selectbox("상대 도구 (드러났으면)", [""] + all_items(), key=f"{k}_oitem",
                                         format_func=lambda x: ko(x, "items") if x else "모름")
@@ -308,10 +332,12 @@ def render():
                 turn["opp_dragged"], turn["opp_dragged_hp"] = opp_drag, int(opp_drag_hp)
             if weather is not None:
                 turn["weather"] = weather
-            if any(my_boosts.values()):
-                turn["my_boosts"] = my_boosts
-            if any(opp_boosts.values()):
-                turn["opp_boosts"] = opp_boosts
+            # 이어받은 랭크와 다를 때만 저장 (저장할 때는 0을 포함한 전체 값 → 랭크 초기화도 기록됨)
+            norm = lambda b: {k2: int(v) for k2, v in b.items() if int(v)}  # noqa: E731
+            if norm(my_boosts) != norm(carry_me):
+                turn["my_boosts"] = {s2: int(my_boosts.get(s2, 0)) for s2 in BOOST_STATS}
+            if norm(opp_boosts) != norm(carry_op):
+                turn["opp_boosts"] = {s2: int(opp_boosts.get(s2, 0)) for s2 in BOOST_STATS}
             if opp_item:
                 turn["opp_item"] = opp_item
             if opp_ability:
