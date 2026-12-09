@@ -47,9 +47,9 @@ def turn_outcomes(game: dict) -> dict:
         events = []
         for who, b_mon, label in (("my", me, "내"), ("opp", op, "상대")):
             if b_mon in after[f"{who}_fainted"] and b_mon not in before[f"{who}_fainted"]:
-                events.append(f"{label} {ko(b_mon)} 기절")
+                events.append(f"{'플레이어의' if who == 'my' else '상대'} {ko(b_mon)} 기절")
         if t.get("my_dragged"):
-            events.append(f"내 포켓몬이 강제로 교체됨 → {ko(t['my_dragged'])}")
+            events.append(f"플레이어의 포켓몬이 강제로 교체됨 → {ko(t['my_dragged'])}")
         if t.get("opp_dragged"):
             events.append(f"상대 포켓몬이 강제로 교체됨 → {ko(t['opp_dragged'])}")
 
@@ -58,16 +58,21 @@ def turn_outcomes(game: dict) -> dict:
                 mx = st_["my_max"].get(mon, 1)
                 return round(100 * st_["my_hp"].get(mon, mx) / max(1, mx))
             return st_["opp_hp"].get(mon, 100)
-        hp = (f"내 {ko(me)} HP {pct(before, 'my', me)}% → {pct(after, 'my', me)}%, "
+        hp = (f"플레이어의 {ko(me)} HP {pct(before, 'my', me)}% → {pct(after, 'my', me)}%, "
               f"상대 {ko(op)} HP {pct(before, 'opp', op)}% → {pct(after, 'opp', op)}%")
         luck = {"my_crit": "내 공격 급소", "opp_crit": "상대 공격 급소", "my_miss": "내 공격 빗나감",
                 "opp_miss": "상대 공격 빗나감"}
         events += [luck[x] for x in (t.get("luck") or []) if x in luck]
-        first = "내가 먼저" if t.get("first", "me") == "me" else "상대가 먼저"
-        out[t["turn"]] = {"행동": f"나: {_act_text(t.get('my'))} / 상대: {_act_text(t.get('opp'))} ({first})",
+        both_moves = (t.get("my") or {}).get("kind") == "move" and (t.get("opp") or {}).get("kind") == "move"
+        first = (("플레이어가 먼저 행동" if t.get("first", "me") == "me" else "상대가 먼저 행동") if both_moves
+                 else "교체는 기술보다 먼저 처리됨" if "switch" in ((t.get("my") or {}).get("kind"), (t.get("opp") or {}).get("kind"))
+                 else "")
+        out[t["turn"]] = {"행동": f"플레이어: {_act_text(t.get('my'))} / 상대: {_act_text(t.get('opp'))}"
+                                  + (f" ({first})" if first else ""),
                           "결과": hp + (" · " + ", ".join(events) if events else ""),
                           "기절": [e for e in events if e.endswith("기절")],
-                          "남은_포켓몬": f"나 {after['my_left']} : 상대 {after['opp_left']}"}
+                          "턴_시작_남은_포켓몬": f"플레이어 {before['my_left']} : 상대 {before['opp_left']}",
+                          "턴_후_남은_포켓몬": f"플레이어 {after['my_left']} : 상대 {after['opp_left']}"}
     return out
 
 
@@ -75,7 +80,8 @@ def outcome_sentence(o: dict) -> str:
     """템플릿 해설에 덧붙일 '실제로 일어난 일' 한 문장."""
     if not o or not o.get("기절"):
         return ""
-    return f" 실제로 이 턴에 {', '.join(x.replace(' 기절', '') for x in o['기절'])}이(가) 쓰러졌어요."
+    names = [x.replace(" 기절", "").replace("플레이어의 ", "") for x in o["기절"]]
+    return f" 실제로 이 턴에 {', '.join(names)}이(가) 쓰러졌어요."
 
 
 def _ko_json(obj):
@@ -108,7 +114,7 @@ def llm_flow(game: dict) -> list:
     flow = []
     for n, o in turn_outcomes(game).items():
         v = verdicts.get(n)
-        flow.append({"턴": n, **{k: o[k] for k in ("행동", "결과", "남은_포켓몬")},
+        flow.append({"턴": n, **{k: o[k] for k in ("행동", "결과", "턴_시작_남은_포켓몬", "턴_후_남은_포켓몬")},
                      "판정": (v.get("severity_label") or v["verdict"]) if v else "평가 제외",
                      **({"추천": ko_text(v["recommended"])} if v and v["verdict"] in ("실수", "검토") else {})})
     return flow
@@ -265,6 +271,10 @@ def render():
         color = ORANGE if t["verdict"] == "실수" else (ORANGE_SOFT if t["verdict"] == "검토" else NAVY_SOFT)
         bg = ROW_HIT if t["verdict"] == "실수" else CARD
         luck = "".join(f"<div class='pm-sub' style='color:{PURPLE}'>🎲 {ko_text(x)}</div>" for x in t["luck"])
+        hs = (t.get("evidence") or {}).get("상대_실제_행동") or {}
+        if hs.get("추천_행동이_통하지_않음"):
+            luck += (f"<div class='pm-sub' style='color:{PURPLE}'>🔄 상대가 {ko(hs['교체해_들어온_포켓몬'])}(으)로 교체해서 "
+                     f"추천 수 {ko_text(hs['추천_행동의_실제_효과']['행동'])}은(는) 통하지 않았을 거예요</div>")
         rows.append(f"<tr style='background:{bg}'><td><b>{t['turn']}턴</b></td>"
                     f"<td>{ko(t['my_active'])} — {ko_text(t['chosen'])}{luck}</td>"
                     f"<td>{'같음' if same else ko_text(t['recommended'])}</td>"

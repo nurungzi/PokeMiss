@@ -232,6 +232,44 @@ class Reviewer:
             "후보_행동": options,
         }
 
+    def _hindsight(self, view, view_next, chosen: int, best: int) -> Optional[dict]:
+        """상대가 교체했을 때: 내 선택과 추천 수가 교체해 들어온 포켓몬에게 실제로 어땠을지."""
+        data = _data()
+        inc_p = view_next.opponent_active_pokemon
+        if inc_p is None or to_id(inc_p.species) == to_id(view.opponent_active_pokemon.species):
+            return None
+        inc = opponent_mon(inc_p, data)
+        inc.hp = inc.max_hp                      # 교체해 들어온 순간 기준
+        f_opp = field_for(view, True)
+
+        def effect(a):
+            if a >= 8:
+                return {"행동": _action_label(view, a), "종류": "교체"}
+            m = move_slots(view)[a % 4]
+            mid = to_id(m.id)
+            mv = data.moves.get(mid, {})
+            if mv.get("category") == "Status":
+                return {"행동": _action_label(view, a), "종류": "변화",
+                        "랭크업": bool(mv.get("boosts") and mv.get("target") == "self" or mv.get("selfBoost"))}
+            me = own_mon(view.active_pokemon, data, as_mega=a >= 4)
+            dmg, ko = self.brain.expected_damage(me, inc, mid, f_opp)
+            e = data.effectiveness(mv["type"], inc.types)
+            return {"행동": _action_label(view, a), "종류": "공격", "예상_데미지_퍼센트": round(100 * dmg / max(1, inc.max_hp)),
+                    "상성": "효과 없음" if e == 0 or dmg == 0 else ("효과가 별로" if e < 1 else "효과가 굉장함" if e > 1 else "보통")}
+        c, b = effect(chosen), effect(best)
+        rec_fails = b["종류"] == "공격" and b["예상_데미지_퍼센트"] < 15
+        mine_ok = c["종류"] in ("변화", "교체") or (c["종류"] == "공격" and c["예상_데미지_퍼센트"] >= b.get("예상_데미지_퍼센트", 0))
+        name = _name(view_next, inc_p.species)
+        if rec_fails:
+            why = "효과가 없었을" if b["상성"] == "효과 없음" else f"예상 데미지 {b['예상_데미지_퍼센트']}%밖에 안 됐을"
+            text = (f"다만 실제로는 상대가 {name}(으)로 교체해서, 추천 수 {b['행동']}은(는) {why} 거예요. "
+                    f"판단 시점에는 {b['행동']}이(가) 더 좋아 보였지만, 상대의 교체를 생각하면 "
+                    f"{c['행동']}도 충분히 이해되는 선택이었어요.")
+        else:
+            text = f"실제로는 상대가 {name}(으)로 교체했어요."
+        return {"종류": "교체", "교체해_들어온_포켓몬": name, "내_선택의_실제_효과": c, "추천_행동의_실제_효과": b,
+                "추천_행동이_통하지_않음": rec_fails, "내_선택이_나쁘지_않음": bool(rec_fails and mine_ok), "설명": text}
+
     # ---------------- 해설 근거 ----------------
     def _reasons(self, view, chosen: int, best: int, threat) -> list[str]:
         data = _data()
@@ -371,7 +409,7 @@ class Reviewer:
         foe = "p2" if side == "p1" else "p1"
         builder = ReplayViewBuilder(battle, own_sets=own_sets)
         turns: list[TurnReview] = []
-        for t in battle.turns:
+        for ti, t in enumerate(battle.turns):
             view = builder.build(t, side)
             if view is None:
                 continue
@@ -417,6 +455,17 @@ class Reviewer:
                 threat = self.brain.best_threat(opp, me, known, field_for(view, False))
             except Exception:
                 pass
+            # 결과론 확인: 상대가 실제로 교체했다면, 추천 수가 교체해 들어온 포켓몬에게 통했는지 본다
+            hindsight = None
+            act_foe = t.actions.get(foe)
+            if act_foe is not None and act_foe.kind == "switch" and ti + 1 < len(battle.turns) and a != h_pick:
+                try:
+                    view_next = builder.build(battle.turns[ti + 1], side)
+                    hindsight = self._hindsight(view, view_next, a, h_pick) if view_next else None
+                except Exception:
+                    hindsight = None
+            if hindsight and hindsight["추천_행동이_통하지_않음"] and verdict in ("실수", "검토"):
+                verdict = "무난" if hindsight["내_선택이_나쁘지_않음"] else "검토"
             reasons = self._reasons(view, a, h_pick, threat) if verdict in ("실수", "검토") else []
             mtype = self._mistake_type(view, a, h_pick, threat) if verdict in ("실수", "검토") else ""
             sev_label = {"실수": "결정적인 실수", "검토": "아쉬운 선택"}.get(verdict, "")
@@ -427,6 +476,11 @@ class Reviewer:
                 evidence = self._evidence(view, a, h_pick, d_pick, q, mask, threat)
             except Exception:
                 evidence = {}
+            if hindsight:
+                evidence["상대_실제_행동"] = hindsight
+                if hindsight["추천_행동이_통하지_않음"] and verdict == "검토":
+                    reasons.append(hindsight["설명"])
+                    mtype = "상대 교체로 결과가 달라짐"
             turns.append(TurnReview(
                 turn=t.turn, my_active=_name(view, me_m.species), my_hp=round(me_m.current_hp_fraction, 2),
                 opp_active=_name(view, op_m.species), opp_hp=round(op_m.current_hp_fraction, 2),

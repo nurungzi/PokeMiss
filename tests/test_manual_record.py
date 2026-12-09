@@ -137,6 +137,53 @@ def test_boosts_persist_and_baton_pass():
     assert b.turns[4].state["p1"].mons[mine[1]].boosts.get("atk") == 4      # 5턴 시작: 바톤터치로 받은 +4
 
 
+def test_hindsight_when_opponent_switches_to_immune():
+    """상대가 지진 무효 포켓몬으로 교체한 턴: 추천 수(지진)가 통하지 않았으면 내 선택을 실수로 찍지 않는다."""
+    from review import Reviewer
+    text = """Excadrill @ Focus Sash
+Ability: Sand Rush
+EVs: 2 HP / 32 Atk / 32 Spe
+Adamant Nature
+- Earthquake
+- Swords Dance
+- Iron Head
+- Brick Break
+
+Tyranitar @ Assault Vest
+Ability: Sand Stream
+EVs: 32 HP / 32 SpA / 2 SpD
+Modest Nature
+- Thunderbolt
+- Ice Beam
+- Fire Blast
+- Earth Power
+
+Heatran @ Air Balloon
+Ability: Flash Fire
+EVs: 32 HP / 32 SpA / 2 Spe
+Modest Nature
+- Magma Storm
+- Flash Cannon
+- Earth Power
+- Taunt"""
+    party = {"sets": parse_showdown_team(text)}
+    mv = lambda m: {"kind": "move", "move": m}  # noqa: E731
+    game = {"picks": ["Excadrill", "Tyranitar", "Heatran"],
+            "opp_preview": ["Cinderace", "Gliscor", "Dragonite", "Gholdengo", "Rotom-Wash", "Toxapex"],
+            "opp_lead": "Cinderace", "turns": [
+                {"turn": 1, "my": mv("Swords Dance"), "opp": {"kind": "switch", "target": "Gliscor"},
+                 "first": "opp", "my_hp": 187, "opp_hp": 100, "my_boosts": {"atk": 2}},
+                {"turn": 2, "my": mv("Iron Head"), "opp": mv("Earthquake"), "first": "opp", "my_hp": 2, "opp_hp": 83}],
+            "end": {"winner": "opp"}}
+    models = sorted((ROOT / "models").glob("dqn_v*.npz"))
+    r = Reviewer(models[-1]).review(build_log(game, party), side="p1", own_sets=own_sets_for(game, party))
+    t1 = r.turns[0]
+    hs = t1.evidence.get("상대_실제_행동")
+    if t1.recommended == "Earthquake":
+        assert hs and hs["추천_행동이_통하지_않음"], hs
+        assert t1.verdict in ("무난", "좋음", "검토"), t1.verdict
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:
