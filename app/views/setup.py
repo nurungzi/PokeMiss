@@ -24,9 +24,8 @@ def render():
         st.button("내 파티로 가기", on_click=nav, args=("party",), type="primary")
         return
 
-    c1, c2 = st.columns(2)
+    c1, _ = st.columns(2)
     party = c1.selectbox("사용할 내 파티", parties, format_func=lambda p: f"{p['name']} ({p.get('regulation', REGULATION)})")
-    c2.radio("기록 시점", ["경기 중 실시간 기록", "경기 후 몰아서 기록"], horizontal=True, key="rec_mode")
     issues = validate_party(party["sets"])
     if issues:
         st.warning("이 파티는 규칙 검사를 통과하지 못했어요: " + ko_text(issues[0]))

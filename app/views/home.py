@@ -46,7 +46,7 @@ def render():
 
     st.markdown(f"<div class='pm-hero'><div class='pm-sub'>{nick}님, 안녕하세요</div>"
                 "<div class='pm-h1' style='margin:6px 0 4px'>방금 끝난 경기, 어디서 갈렸는지 확인해 보세요</div>"
-                "<div class='pm-sub'>포켓몬 챔피언스는 배틀 로그를 주지 않아요. 경기 중이나 직후에 턴마다 양측 행동과 HP를 "
+                "<div class='pm-sub'>포켓몬 챔피언스는 배틀 로그를 주지 않아요. 경기 중에 턴마다 양측 행동과 HP를 "
                 "기록하면, 턴별로 더 나은 선택이 있었는지 알려 드려요.</div></div>", unsafe_allow_html=True)
     b1, b2, _ = st.columns([1.2, 1, 2])
     b1.button("새 경기 기록 시작", type="primary", on_click=nav, args=("setup",), use_container_width=True)
