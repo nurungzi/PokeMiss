@@ -8,7 +8,9 @@ from common import (USER_DIR, apply_theme, card, current_model, load_games, load
 
 THEMES = {"light": "라이트 모드", "dark": "다크 모드"}
 
-PROVIDERS = ["Claude (Anthropic)", "OpenAI", "Gemini"]
+from llm.explain import PROVIDERS, LLMError, test_connection  # noqa: E402
+
+OLD_NAMES = {"Claude (Anthropic)": "claude", "OpenAI": "openai", "Gemini": "gemini"}   # 예전 설정 파일 호환
 
 
 def render():
@@ -18,10 +20,25 @@ def render():
 
     with left:
         st.markdown("<div class='pm-h2'>LLM 해설 (선택)</div>", unsafe_allow_html=True)
-        card("<div class='pm-sub'>API 키를 등록하면 템플릿 해설을 LLM이 자연스러운 문장으로 다듬어 줘요. 키는 이 PC의 "
-             "data/user/settings.json에만 저장되고 외부로 전송되지 않아요. (해설 연결은 다음 버전에서 지원)</div>")
-        prov = st.selectbox("제공자", PROVIDERS, index=PROVIDERS.index(s["llm_provider"]) if s.get("llm_provider") in PROVIDERS else 0)
+        card("<div class='pm-sub'>본인 API 키를 등록하면 결과 분석에서 [LLM 해설 만들기]로 템플릿 해설을 자연스러운 문장으로 "
+             "다듬을 수 있어요. 판정·추천 수·수치는 평가 모델 결과를 그대로 쓰고, LLM은 문장만 다듬어요. 키는 이 PC의 "
+             "data/user/settings.json에만 저장되고, 해설을 만들 때 선택한 제공자에게만 전송돼요.</div>")
+        keys = list(PROVIDERS)
+        saved = OLD_NAMES.get(s.get("llm_provider"), s.get("llm_provider"))
+        prov = st.selectbox("제공자", keys, index=keys.index(saved) if saved in keys else 0,
+                            format_func=lambda x: PROVIDERS[x][0])
         key = st.text_input("API 키", value=s.get("llm_key", ""), type="password")
+        model_default = PROVIDERS[prov][1]
+        model = st.text_input("모델 이름", value=s.get("llm_model") if saved == prov and s.get("llm_model") else model_default,
+                              key=f"llm_model_{prov}", help=f"비워 두면 기본 모델({model_default})을 써요.")
+        if st.button("연결 테스트", disabled=not key):
+            try:
+                with st.spinner("확인하는 중..."):
+                    out = test_connection(prov, key, model or None)
+                st.success(f"연결 성공 — {PROVIDERS[prov][0]} · {model or model_default}: “{out}”")
+            except LLMError as e:
+                st.error(str(e))
+        st.caption("키·모델을 바꾼 뒤에는 오른쪽 아래 [설정 저장]을 눌러야 저장돼요.")
 
         st.markdown("<div class='pm-h2' style='margin-top:16px'>분석 모델</div>", unsafe_allow_html=True)
         card(f"<div><b>{current_model() or '모델 없음'}</b> <span class='pm-sub'>· 항상 최신 모델로 분석해요</span></div>"
@@ -47,7 +64,7 @@ def render():
         auto = st.toggle("행동 순서 자동 제안 (교체·우선도)", value=s.get("auto_order", True))
 
         if st.button("설정 저장", type="primary"):
-            s.update({"llm_provider": prov, "llm_key": key, "nickname": nick or "나",
+            s.update({"llm_provider": prov, "llm_key": key, "llm_model": model.strip(), "nickname": nick or "나",
                       "quick_mode": quick, "auto_order": auto})
             save_settings(s)
             st.success("저장했어요.")

@@ -18,6 +18,48 @@ def analyze(game: dict, model_name: str = None):
     return game
 
 
+def _rec_core(rec: str) -> str:
+    """추천 행동에서 해설에 꼭 들어가야 할 핵심 이름 (기술 이름 또는 교체 대상)."""
+    core = (rec or "").split("→")[-1].replace("메가진화 + ", "").strip()
+    return ko_text(core)
+
+
+def llm_items(game: dict) -> tuple[list, str]:
+    """LLM에 보낼 턴 목록(이름은 한국어)과 템플릿 종합 코멘트."""
+    r = game["review"]
+    items = []
+    for m in [t for t in r["turns"] if t["verdict"] in ("실수", "검토")]:
+        label = m.get("severity_label") or ("결정적인 실수" if m["verdict"] == "실수" else "아쉬운 선택")
+        items.append({"turn": m["turn"], "verdict_label": label, "mistake_type": m.get("mistake_type") or "",
+                      "my_active": ko(m["my_active"]), "chosen": ko_text(m["chosen"]),
+                      "recommended": ko_text(m["recommended"]), "recommended_name": _rec_core(m["recommended"]),
+                      "value_gap": round(m["severity"], 2),
+                      "template": ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요."})
+    return items, summary_text(r)
+
+
+def summary_text(r: dict) -> str:
+    types = r["stats"].get("실수 유형") or {}
+    extra = f" 가장 많이 나온 실수 유형은 '{max(types, key=types.get)}'예요." if types else ""
+    return ko_text(r["summary"]) + extra
+
+
+def _review_key(r: dict) -> str:
+    """분석 결과가 바뀌면(다시 분석) 예전 LLM 해설은 쓰지 않도록 구분하는 값."""
+    return f"{r['stats'].get('모델')}|" + ",".join(f"{t['turn']}:{t['verdict']}:{t['recommended']}" for t in r["turns"])
+
+
+def make_llm(game: dict):
+    """설정의 키로 LLM 해설을 만들어 game['llm']에 저장한다. 실패하면 LLMError."""
+    from llm.explain import explain_game
+    s = load_settings()
+    items, summary = llm_items(game)
+    res = explain_game(items, summary, provider=s.get("llm_provider") or "claude", api_key=s.get("llm_key", ""),
+                       model=s.get("llm_model") or None)
+    game["llm"] = {**res.to_dict(), "review_key": _review_key(game["review"])}
+    save_game(game)
+
+
 SEV_STYLE = {"결정적인 실수": ("#FFFFFF", ORANGE_SOLID), "아쉬운 선택": (ORANGE_INK, ORANGE_BG)}
 
 
@@ -78,9 +120,25 @@ def render():
     # ---- 실수 Top 3 ----
     ranked = sorted([t for t in turns if t["verdict"] in ("실수", "검토")],
                     key=lambda t: (t["verdict"] != "실수", -t["severity"]))[:3]
-    st.markdown("<div style='display:flex;justify-content:space-between;align-items:center'>"
-                "<div class='pm-h2'>실수 Top 3</div><span class='pm-sub'>템플릿 해설 · API 키를 등록하면 LLM이 해설을 "
-                "다듬어 줘요</span></div>", unsafe_allow_html=True)
+    settings = load_settings()
+    llm = game.get("llm") if game.get("llm", {}).get("review_key") == _review_key(r) else None
+    h1, h2 = st.columns([3, 2])
+    h1.markdown("<div class='pm-h2'>실수 Top 3</div>", unsafe_allow_html=True)
+    with h2:
+        if not settings.get("llm_key"):
+            st.caption("템플릿 해설 · 설정에서 API 키를 등록하면 LLM이 해설을 다듬어 줘요")
+        else:
+            if st.button("LLM 해설 다시 만들기" if llm else "LLM 해설 만들기", use_container_width=True):
+                from llm.explain import LLMError
+                with st.spinner("LLM이 해설을 다듬는 중..."):
+                    try:
+                        make_llm(game)
+                        st.rerun()
+                    except LLMError as e:
+                        st.error(str(e))
+    if llm:
+        fb = f" · 규칙에 안 맞아 템플릿으로 대신한 턴: {', '.join(map(str, llm['fallback']))}" if llm.get("fallback") else ""
+        st.caption(f"LLM 해설 · {llm['model']} ({llm['seconds']}초){fb} — 판정과 수치는 평가 모델 결과 그대로예요.")
     if not ranked:
         card(f"<div style='font-weight:700;color:{GREEN}'>눈에 띄는 실수가 없었어요</div>"
              "<div class='pm-sub'>평가한 모든 턴이 추천 수와 같거나 차이가 작았어요.</div>")
@@ -88,7 +146,9 @@ def render():
     for m in ranked:
         label = m.get("severity_label") or ("결정적인 실수" if m["verdict"] == "실수" else "아쉬운 선택")
         fg, bgc = SEV_STYLE[label]
-        text = ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요."
+        template = ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요."
+        llm_text = (llm or {}).get("turns", {}).get(str(m["turn"]))
+        text = llm_text or f"[{label}] {m['turn']}턴: {template}"
         low = " · 신뢰도 낮음" if m["confidence"] == "낮음" else ""
         card(f"<div style='display:flex;gap:8px;align-items:center;margin-bottom:10px'>"
              f"<span class='pm-badge' style='background:{NAVY_SOLID};color:#fff'>{m['turn']}턴</span>"
@@ -100,7 +160,10 @@ def render():
              f"<div><div class='pm-sub'>추천 행동</div><b>{ko_text(m['recommended'])}</b></div>"
              f"<div><div class='pm-sub'>가치 차이 <span class='pm-mono'>{m['severity']:.2f}</span></div>"
              f"{bar(m['severity'], max_gap, ORANGE if m['verdict'] == '실수' else ORANGE_SOFT)}</div></div>"
-             f"<div style='margin-top:10px;font-size:.92rem'>[{label}] {m['turn']}턴: {text}</div>")
+             f"<div style='margin-top:10px;font-size:.92rem;line-height:1.65'>{text}</div>")
+        if llm_text and llm_text != template:
+            with st.expander(f"{m['turn']}턴 템플릿 해설과 비교"):
+                st.markdown(f"**템플릿 해설**  \n{template}  \n\n**LLM 해설**  \n{llm_text}")
 
     # ---- 턴별 타임라인 ----
     st.markdown("<div class='pm-h2' style='margin-top:8px'>턴별 타임라인</div>", unsafe_allow_html=True)
@@ -133,8 +196,11 @@ def render():
          "교체 관련 판정은 기준이 1.5배예요.</div>")
 
     # ---- 종합 코멘트 ----
-    types = r["stats"].get("실수 유형") or {}
-    extra = f" 가장 많이 나온 실수 유형은 '{max(types, key=types.get)}'예요." if types else ""
-    card(f"<div class='pm-h2'>종합 코멘트</div><div style='line-height:1.7'>{ko_text(r['summary'])}{extra}</div>")
+    tmpl_summary = summary_text(r)
+    shown = (llm or {}).get("summary") or tmpl_summary
+    card(f"<div class='pm-h2'>종합 코멘트</div><div style='line-height:1.7'>{shown}</div>")
+    if llm and shown != tmpl_summary:
+        with st.expander("종합 코멘트 템플릿과 비교"):
+            st.markdown(f"**템플릿**  \n{tmpl_summary}  \n\n**LLM**  \n{shown}")
     st.markdown(f"<div class='pm-note'>분석 모델: {game.get('model')} · 기술·HP는 직접 입력한 기록 기준이에요. "
                 "상대의 교체를 읽은 예측 플레이는 아직 충분히 평가하지 못해요.</div>", unsafe_allow_html=True)

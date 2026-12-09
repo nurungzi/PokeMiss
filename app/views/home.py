@@ -3,7 +3,11 @@ from collections import Counter
 
 import streamlit as st
 
+from llm.explain import PROVIDERS
 from common import NAVY, WARN, WARN_BG, bar, card, fmt_date, ko, load_games, load_settings, nav, result_badge
+
+
+OLD = {"Claude (Anthropic)": "claude", "OpenAI": "openai", "Gemini": "gemini"}
 
 
 def opp_names(game: dict) -> str:
@@ -82,7 +86,7 @@ def render():
         s = load_settings()
         has_key = bool(s.get("llm_key"))
         card("<div class='pm-h2'>해설 방식</div>"
-             f"<div><b>{'LLM 해설 (' + s.get('llm_provider', '') + ')' if has_key else '템플릿 해설'}</b></div>"
+             f"<div><b>{'LLM 해설 (' + PROVIDERS.get(OLD.get(s.get('llm_provider'), s.get('llm_provider')), (s.get('llm_provider') or '',))[0] + ')' if has_key else '템플릿 해설'}</b></div>"
              "<div class='pm-sub'>기본은 규칙 기반 템플릿 해설이에요. 본인 API 키를 등록하면 LLM이 해설 문장을 자연스럽게 "
              "다듬어 줘요. 키는 이 PC에만 저장돼요.</div>")
         st.button("API 키 등록" if not has_key else "API 키 관리", on_click=nav, args=("settings",))
