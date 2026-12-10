@@ -477,6 +477,15 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                 st["sleep"][who][mon] = st["sleep"][who].get(mon, 0) + 1
             else:
                 st["sleep"][who].pop(mon, None)
+        # 기절 뒤 나온 포켓몬: 설치기술 피해를 자동으로 뺀다 (턴 중 등장은 사용자가 턴 후 HP를 입력)
+        for e in res.entry:
+            if e["phase"] != "faint" or e["mon"] != t.get(f"{e['side']}_next"):
+                continue
+            if e["side"] == "my":
+                mx = max_hp.get(e["mon"], 1)
+                st["my_hp"][e["mon"]] = max(1, st["my_hp"].get(e["mon"], mx) - int(mx * e["frac"]))
+            else:
+                st["opp_hp"][e["mon"]] = max(1, st["opp_hp"].get(e["mon"], 100) - round(100 * e["frac"]))
         if t.get("my_next"):
             st["my_active"] = t["my_next"]
         if t.get("opp_next"):

@@ -89,6 +89,10 @@ class Ctx:
     def ability(self, side, name) -> str:
         if side == "my" and name in self.my_sets:
             return to_id(self.my_sets[name].get("ability"))
+        abil = self.species(name).get("abilities") or []
+        abil = list(abil.values()) if isinstance(abil, dict) else list(abil)
+        if abil and all(to_id(a) == to_id(abil[0]) for a in abil):
+            return to_id(abil[0])                 # 상대라도 특성이 하나뿐이면 확정 (예: 부유)
         return ""
 
     def item(self, side, name) -> str:
@@ -154,6 +158,7 @@ class TurnResult:
         self.boosts = {"my": {}, "opp": {}}  # {side: {포켓몬: {스탯: 변화량}}}
         self.status = {"my": {}, "opp": {}}  # {side: {포켓몬: 상태이상}}
         self.reveals = {"opp_item": {}}      # 상대 도구 확정 {포켓몬: 도구}
+        self.entry: list[dict] = []          # 등장하면서 설치기술로 잃은 HP [{side, mon, frac, phase}]
         self.notes: list[str] = []
 
     def add_boost(self, side, mon, stats: dict):
@@ -168,9 +173,33 @@ def _set_timed(slot: Optional[dict], kind, src, side, ext) -> dict:
             "ask": False}
 
 
-def apply_entry(ctx: Ctx, res: TurnResult, side: str, mon: str, foe_active: Optional[str], end_of_turn=False):
-    """포켓몬이 등장할 때: 내 특성(날씨·필드·위협), 독압정 흡수."""
+SPIKES_FRAC = {1: 1 / 8, 2: 1 / 6, 3: 1 / 4}
+
+
+def hazard_loss(ctx: Ctx, field: dict, side: str, mon: str) -> tuple[float, list[str]]:
+    """side 쪽에 깔린 스텔스록·압정뿌리기로 mon이 등장하면서 잃는 최대 HP 비율과 원인."""
+    sd = field[side]
+    if ctx.item(side, mon) == "heavydutyboots" or ctx.ability(side, mon) == "magicguard":
+        return 0.0, []
+    frac, why = 0.0, []
+    if sd.get("stealthrock"):
+        frac += ctx.data.effectiveness("Rock", ctx.types(mon)) / 8
+        why.append("스텔스록")
+    if sd.get("spikes") and ctx.grounded(side, mon):
+        frac += SPIKES_FRAC.get(min(3, int(sd["spikes"])), 0)
+        why.append(f"압정뿌리기 {int(sd['spikes'])}단")
+    return frac, why
+
+
+def apply_entry(ctx: Ctx, res: TurnResult, side: str, mon: str, foe_active: Optional[str], end_of_turn=False,
+                phase: str = "switch"):
+    """포켓몬이 등장할 때: 설치기술 피해, 내 특성(날씨·필드·위협), 독압정 흡수."""
     f = res.field
+    if phase != "lead":
+        loss, why = hazard_loss(ctx, f, side, mon)
+        if loss > 0:
+            res.entry.append({"side": side, "mon": mon, "frac": loss, "phase": phase})
+            res.notes.append(f"{'내' if side == 'my' else '상대'} {mon}: {'·'.join(why)} 피해 −{round(loss * 100)}%")
     if side == "my":
         ab = ctx.ability(side, mon)
         if ab in WEATHER_ABILITY:
@@ -514,7 +543,7 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
             sub_before = res.vol[s].get("sub")
             clear_on_switch_out(res, s, baton_pass=baton and sub_before, shed_tail=shed)
             active[s] = a["pivot"]
-            apply_entry(ctx, res, s, a["pivot"], active[FOE[s]])
+            apply_entry(ctx, res, s, a["pivot"], active[FOE[s]], phase="pivot")
     # 앵콜 대상 기술: 맞은 쪽의 이번 턴 기술
     for s in SIDES:
         enc = v[s].get("encore")
@@ -529,7 +558,7 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
         if turn.get(f"{s}_dragged"):
             clear_on_switch_out(res, s)
             active[s] = turn[f"{s}_dragged"]
-            apply_entry(ctx, res, s, active[s], active[FOE[s]])
+            apply_entry(ctx, res, s, active[s], active[FOE[s]], phase="drag")
     # 4) 턴 끝
     statuses = {"my": turn.get("my_status"), "opp": turn.get("opp_status")}
     stayed = {s: active[s] == before[f"{s}_active"] for s in SIDES}
@@ -542,7 +571,7 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
             nxt = turn.get(f"{s}_next")
             if nxt:
                 active[s] = nxt
-                apply_entry(ctx, res, s, nxt, active[FOE[s]], end_of_turn=True)
+                apply_entry(ctx, res, s, nxt, active[FOE[s]], end_of_turn=True, phase="faint")
     return res
 
 
@@ -550,7 +579,7 @@ def initial_state(game: dict, ctx: Ctx) -> TurnResult:
     """1턴 시작 전: 선봉이 나오면서 생기는 효과 (내 특성)."""
     res = TurnResult(empty_field(), empty_vol(), copy.deepcopy(ctx.items))
     my_lead, opp_lead = game["picks"][0], game.get("opp_lead")
-    apply_entry(ctx, res, "my", my_lead, opp_lead)
+    apply_entry(ctx, res, "my", my_lead, opp_lead, phase="lead")
     return res
 
 

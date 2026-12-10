@@ -215,6 +215,18 @@ def test_turn_start_extras_reach_the_evaluation():
     assert brain.p_opponent_first(fast, slow, 0, fld=Field(trick_room=True)) == 1.0   # 트릭룸: 느린 쪽 먼저
 
 
+def test_hazard_damage_applied_to_faint_replacement():
+    from manual.field import empty_field
+    fld = empty_field()
+    fld["my"]["stealthrock"] = True
+    game = {**GAME, "turns": [
+        {"turn": 1, "my": {"kind": "move", "move": "Earthquake"}, "opp": {"kind": "move", "move": "Surf"},
+         "first": "opp", "my_faint": True, "my_next": "Kingambit", "opp_hp": 50, "field_start": fld}]}
+    st = current_state(game, PARTY)
+    mx = st["my_max"]["Kingambit"]
+    assert st["my_active"] == "Kingambit" and st["my_hp"]["Kingambit"] == mx - int(mx / 16)   # 악·강철: 스텔스록 1/16
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

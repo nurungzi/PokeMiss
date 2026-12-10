@@ -168,6 +168,29 @@ def test_miss_skips_effects():
     assert not r.status["opp"]
 
 
+def test_hazard_damage_on_entry():
+    f = empty_field()
+    f["my"]["stealthrock"] = True
+    f["my"]["spikes"] = 1
+    f["opp"]["stealthrock"] = True
+    sets = mk_sets(Tyranitar=("Smooth Rock", "Sand Stream"), Corviknight=("Leftovers", "Pressure"),
+                   Excadrill=("Heavy-Duty Boots", "Sand Rush"))
+    # 내 교체: 아머까오(비행·강철) → 스텔스록 1/8(약점×반감), 압정 무시 / 상대 교체: 리자몽(불꽃·비행) → 1/2
+    r = run({"turn": 1, "my": {"kind": "switch", "target": "Corviknight"},
+             "opp": {"kind": "switch", "target": "Charizard"}}, sets, field=f)
+    got = {(e["side"], e["mon"]): e["frac"] for e in r.entry}
+    assert abs(got[("my", "Corviknight")] - 1 / 8) < 1e-9 and abs(got[("opp", "Charizard")] - 0.5) < 1e-9
+    # 통굽부츠는 피해 없음, 부유 확정(로토무)은 압정 무시
+    r = run({"turn": 1, "my": {"kind": "switch", "target": "Excadrill"}, "opp": {"kind": "switch", "target": "Rotom-Wash"}},
+            sets, field=f)
+    got = {(e["side"], e["mon"]): e["frac"] for e in r.entry}
+    assert ("my", "Excadrill") not in got and abs(got[("opp", "Rotom-Wash")] - 1 / 8) < 1e-9
+    # 기절 뒤 나온 포켓몬도 기록 (phase=faint)
+    r = run({"turn": 1, "my": mv("Earthquake"), "opp": mv("Close Combat"), "first": "opp", "my_faint": True,
+             "my_next": "Corviknight"}, sets, field=f)
+    assert [(e["mon"], e["phase"]) for e in r.entry] == [("Corviknight", "faint")]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

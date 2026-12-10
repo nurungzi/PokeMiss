@@ -418,9 +418,10 @@ def render():
     # 지금까지 입력으로 자동 처리 미리 계산 (턴 결과 칸의 값은 이전 실행에서 입력된 값을 쓴다)
     ss = st.session_state
     draft = {"turn": n, "my": my_act, "opp": opp_act, "first": first,
-             "my_hp": ss.get(f"{k}_myhp"), "opp_hp": ss.get(f"{k}_opphp"),
-             "my_faint": bool(ss.get(f"{k}_myf")) or ss.get(f"{k}_myhp") == 0,
-             "opp_faint": bool(ss.get(f"{k}_oppf")) or ss.get(f"{k}_opphp") == 0,
+             "my_hp": ss.get(ss.get(f"{k}_myhp_key", f"{k}_myhp")),
+             "opp_hp": ss.get(ss.get(f"{k}_opphp_key", f"{k}_opphp")),
+             "my_faint": bool(ss.get(f"{k}_myf")) or ss.get(ss.get(f"{k}_myhp_key", f"{k}_myhp")) == 0,
+             "opp_faint": bool(ss.get(f"{k}_oppf")) or ss.get(ss.get(f"{k}_opphp_key", f"{k}_opphp")) == 0,
              "my_status": st_["my_status"].get(me), "opp_status": st_["opp_status"].get(op),
              "luck": [x for x in ("my_crit", "opp_crit", "my_miss", "opp_miss") if ss.get(f"{k}_{x}")]}
     if my_pivot:
@@ -496,9 +497,16 @@ def render():
             a_max = st_["my_max"].get(after_me2, 1)
             p_my_hp = (0 if P.get("my_faint") else P.get("my_hp")) if P else None
             c1, c2 = st.columns(2)
+            # 이번 턴에 나온 포켓몬이면 설치기술 피해를 미리 뺀 값을 기본값으로
+            my_loss = sum(int(a_max * e["frac"]) for e in pre.entry
+                          if e["side"] == "my" and e["mon"] == after_me2 and e["phase"] != "faint")
+            my_hp_key = f"{k}_myhp" + (f"_h{after_me2}{my_loss}" if my_loss else "")
+            ss[f"{k}_myhp_key"] = my_hp_key
             my_hp_new = c1.number_input(f"HP ({ko(after_me2)}, 최대 {a_max})", 0, a_max,
-                                        int(min(a_max, p_my_hp if p_my_hp is not None else st_["my_hp"].get(after_me2, a_max))),
-                                        key=f"{k}_myhp")
+                                        int(min(a_max, p_my_hp if p_my_hp is not None else
+                                                max(0, st_["my_hp"].get(after_me2, a_max) - my_loss))),
+                                        key=my_hp_key,
+                                        help=f"설치기술 피해 {my_loss}을(를) 뺀 값이 기본값이에요" if my_loss else None)
             auto_ms = pre.status["my"].get(after_me2)
             cur_ms = P.get("my_status") if P else (auto_ms or st_["my_status"].get(after_me2))
             cur_ms = cur_ms if cur_ms in STATUS_OPTIONS else None
@@ -534,9 +542,15 @@ def render():
             after_op2 = opp_drag or after_op
             p_opp_hp = (0 if P.get("opp_faint") else P.get("opp_hp")) if P else None
             c1, c2 = st.columns(2)
+            opp_loss = sum(round(100 * e["frac"]) for e in pre.entry
+                           if e["side"] == "opp" and e["mon"] == after_op2 and e["phase"] != "faint")
+            opp_hp_key = f"{k}_opphp" + (f"_h{after_op2}{opp_loss}" if opp_loss else "")
+            ss[f"{k}_opphp_key"] = opp_hp_key
             opp_hp_new = c1.number_input(f"HP % ({ko(after_op2)})", 0, 100,
-                                         int(p_opp_hp if p_opp_hp is not None else st_["opp_hp"].get(after_op2, 100)),
-                                         key=f"{k}_opphp")
+                                         int(p_opp_hp if p_opp_hp is not None else
+                                             max(0, st_["opp_hp"].get(after_op2, 100) - opp_loss)),
+                                         key=opp_hp_key,
+                                         help=f"설치기술 피해 {opp_loss}%를 뺀 값이 기본값이에요" if opp_loss else None)
             auto_os = pre.status["opp"].get(after_op2)
             cur_os = P.get("opp_status") if P else (auto_os or st_["opp_status"].get(after_op2))
             cur_os = cur_os if cur_os in STATUS_OPTIONS else None
