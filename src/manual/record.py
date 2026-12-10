@@ -215,6 +215,7 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
     L += ["|teampreview|3", "|start|", switch_line("p1", cur["p1"]), switch_line("p2", cur["p2"])]
 
     sides = {"me": "p1", "opp": "p2"}
+    entry_hp = current_state(game, party, data).get("entry_hp", {})   # 기절 뒤 나온 포켓몬의 설치기술 피해 후 HP
     for t in game.get("turns", []):
         L.append(f"|turn|{t['turn']}")
         acts = {"p1": t.get("my") or {}, "p2": t.get("opp") or {}}
@@ -324,11 +325,21 @@ def build_log(game: dict, party: dict, my_name: str = "나", opp_name: str = "�
             L.append(f"|-item|p2a: {cur['p2']}|{t['opp_item']}")
         if t.get("opp_ability"):
             L.append(f"|-ability|p2a: {cur['p2']}|{t['opp_ability']}")
-        # 5) 기절·교체 뒤 새로 나온 포켓몬
-        for side, key in (("p1", "my_next"), ("p2", "opp_next")):
-            if t.get(key):
-                cur[side] = t[key]
+        # 5) 기절·교체 뒤 새로 나온 포켓몬 (설치기술로 바로 기절한 포켓몬 포함)
+        for side, who in (("p1", "my"), ("p2", "opp")):
+            for m in t.get(f"{who}_hazard_ko") or []:
+                cur[side] = m
+                L.append(switch_line(side, m))
+                (my_hp if side == "p1" else opp_hp)[m] = 0
+                L.append(f"|-damage|{side}a: {m}|0 fnt|[from] Stealth Rock")
+                L.append(f"|faint|{side}a: {m}")
+            if t.get(f"{who}_next"):
+                cur[side] = t[f"{who}_next"]
                 L.append(switch_line(side, cur[side]))
+                after = entry_hp.get(t["turn"], {}).get((who, cur[side]))
+                if after is not None:
+                    (my_hp if side == "p1" else opp_hp)[cur[side]] = after
+                    L.append(f"|-damage|{side}a: {cur[side]}|{hp_text(side, cur[side])}|[from] Stealth Rock")
     end = game.get("end") or {}
     if end.get("winner") == "me":
         L.append(f"|win|{my_name}")
@@ -362,8 +373,18 @@ def preview_turn(game: dict, party: dict, turn: dict, state: dict, data: Optiona
     items = items_start or state["items"]
     ctx = Ctx(data, by_name, items)
     before = {"my_active": state["my_active"], "opp_active": state["opp_active"], "my_hp": state["my_hp"],
-              "my_max": state["my_max"]}
+              "my_max": state["my_max"], "opp_hp": state["opp_hp"]}
     return process_turn(ctx, field_start or state["field"], vol_start or state["vol"], items, turn, before)
+
+
+def entry_loss(party: dict, items: dict, field: dict, side: str, mon: str, max_hp: int = 100,
+               data: Optional[ChampionsData] = None) -> int:
+    """mon이 지금 field 상태에서 나오면 설치기술로 잃는 HP (내 쪽: 실수치, 상대 쪽: %)."""
+    from manual.field import Ctx, hazard_hp, hazard_loss
+    data = data or default_data()
+    by_name = {s["species"]: s for s in party["sets"] if s.get("species")}
+    loss, _ = hazard_loss(Ctx(data, by_name, items), field, side, mon)
+    return hazard_hp(loss, side, max_hp) if loss else 0
 
 
 def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None) -> dict:
@@ -393,7 +414,7 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                "opp": {**items["opp"], **((t.get("items_start") or {}).get("opp") or {})}}
         st["turn_start"][t["turn"]] = (fs, vs, its)
         before = {"my_active": st["my_active"], "opp_active": st["opp_active"], "my_hp": dict(st["my_hp"]),
-                  "my_max": max_hp}
+                  "my_max": max_hp, "opp_hp": dict(st["opp_hp"])}
         res = process_turn(ctx, fs, vs, its, t, before)
         field, vol, items = res.field, res.vol, res.items
         ma = t.get("my") or {}
@@ -477,7 +498,16 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                 st["sleep"][who][mon] = st["sleep"][who].get(mon, 0) + 1
             else:
                 st["sleep"][who].pop(mon, None)
+        # 기절 뒤 나왔다가 설치기술로 바로 기절한 포켓몬
+        for who in ("my", "opp"):
+            for m in t.get(f"{who}_hazard_ko") or []:
+                st[f"{who}_hp"][m] = 0
+                st[f"{who}_fainted"].add(m)
+                st[f"{who}_boosts"].pop(m, None)
+                if who == "opp" and m not in st["opp_seen"]:
+                    st["opp_seen"].append(m)
         # 기절 뒤 나온 포켓몬: 설치기술 피해를 자동으로 뺀다 (턴 중 등장은 사용자가 턴 후 HP를 입력)
+        st.setdefault("entry_hp", {})
         for e in res.entry:
             if e["phase"] != "faint" or e["mon"] != t.get(f"{e['side']}_next"):
                 continue
@@ -486,6 +516,7 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                 st["my_hp"][e["mon"]] = max(1, st["my_hp"].get(e["mon"], mx) - int(mx * e["frac"]))
             else:
                 st["opp_hp"][e["mon"]] = max(1, st["opp_hp"].get(e["mon"], 100) - round(100 * e["frac"]))
+            st["entry_hp"].setdefault(t["turn"], {})[(e["side"], e["mon"])] = st[f"{e['side']}_hp"][e["mon"]]
         if t.get("my_next"):
             st["my_active"] = t["my_next"]
         if t.get("opp_next"):

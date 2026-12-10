@@ -15,7 +15,7 @@ from common import (MUTED, NAVY, ORANGE, STAT_KO, STATUS_KO, STATUS_OPTIONS, WEA
                     species_info, to_id)
 from manual.field import (COND_KO, SCREENS, TERRAIN_KO, WEATHER_KO as WKO, WEATHER_ROCK, WEATHER_ABILITY,
                           answer_expiry, empty_field)
-from manual.record import current_state, mega_form, preview_turn, suggest_order
+from manual.record import current_state, entry_loss, mega_form, preview_turn, suggest_order
 from views.setup import stepper
 
 NONE_ACT = "행동 못 함"
@@ -58,6 +58,9 @@ def _turn_text(t: dict) -> str:
         extra.append("내 포켓몬 기절")
     if t.get("opp_faint"):
         extra.append("상대 포켓몬 기절")
+    for who, lab in (("my", "내"), ("opp", "상대")):
+        for m in t.get(f"{who}_hazard_ko") or []:
+            extra.append(f"{lab} {ko(m)} 설치기술로 바로 기절")
     return f"나: {act(t.get('my'))} / 상대: {act(t.get('opp'))}" + (f" · {', '.join(extra)}" if extra else "")
 
 
@@ -474,6 +477,36 @@ def render():
                                            index=_idx([""] + opp_abils, P.get("opp_ability", "")),
                                            format_func=lambda x: ko(x, "abilities") if x else "모름")
 
+    def next_chain(who, cands, key_base, label, fmt):
+        """기절 뒤 나온 포켓몬 고르기. 설치기술 피해로 등장하자마자 기절하면 이어서 낸 포켓몬을 또 묻는다.
+        반환: (설치기술로 바로 기절한 포켓몬 목록, 최종으로 남은 포켓몬 또는 None)"""
+        prev = list(P.get(f"{who}_hazard_ko") or []) + [P.get(f"{who}_next")] if P else []
+        chain, remaining, i = [], list(cands), 0
+        while remaining:
+            pick = st.selectbox(label if i == 0 else "이어서 낸 포켓몬", remaining, key=key_base + (f"_{i}" if i else ""),
+                                format_func=fmt, index=_idx(remaining, prev[i] if i < len(prev) else None))
+            mx = st_["my_max"].get(pick, 1) if who == "my" else 100
+            cur = st_[f"{who}_hp"].get(pick, mx)
+            loss = entry_loss(party, pre.items, pre.field, who, pick, mx)
+            if loss <= 0:
+                return chain, pick
+            unit = "" if who == "my" else "%"
+            if who == "my":
+                dies = loss >= cur
+            else:
+                dies = st.checkbox(f"상대 {ko(pick)}이(가) 설치기술 피해로 나오자마자 기절함",
+                                   value=(pick in prev[:-1]) if P else loss >= cur, key=f"{key_base}_hz{i}_{pick}",
+                                   help=f"예상 피해 {loss}% · 현재 HP {cur}%")
+            if not dies:
+                st.caption(f"설치기술 피해 −{loss}{unit} → 다음 턴 HP {max(1, cur - loss)}{unit}")
+                return chain, pick
+            st.markdown(f"<div class='pm-note'>⚠ {'플레이어님의' if who == 'my' else '상대'} {ko(pick)}이(가) "
+                        f"설치기술 피해({loss}{unit} ≥ HP {cur}{unit})로 나오자마자 기절해요</div>", unsafe_allow_html=True)
+            chain.append(pick)
+            remaining.remove(pick)
+            i += 1
+        return chain, None
+
     # ================= 4. 턴 결과 (나 | 상대) =================
     r1, r2 = st.columns(2, gap="medium")
     my_drag = my_drag_hp = opp_drag = opp_drag_hp = None
@@ -521,9 +554,9 @@ def render():
             alive_after = [p for p in game["picks"] if p != after_me2 and p not in st_["my_fainted"]
                            and not (p == me and my_pivot and my_pivot_hp == 0)
                            and not (p == drag_out_me and my_drag and my_drag_hp == 0)]
+            my_hz_ko = []
             if my_faint and alive_after:
-                my_next = st.selectbox("다음에 낸 포켓몬", alive_after, key=f"{k}_mynext", format_func=ko,
-                                       index=_idx(alive_after, P.get("my_next")))
+                my_hz_ko, my_next = next_chain("my", alive_after, f"{k}_mynext", "다음에 낸 포켓몬", ko)
     with r2:
         with st.container(border=True):
             st.markdown("<div class='pm-sub'><b>턴 후 · 상대</b></div>", unsafe_allow_html=True)
@@ -565,12 +598,12 @@ def render():
             opp_cands = [p for p in game["opp_preview"] if p != after_op2 and p not in st_["opp_fainted"]
                          and not (p == op and opp_pivot and opp_pivot_hp == 0)
                          and not (p == drag_out_op and opp_drag and opp_drag_hp == 0)]
+            opp_hz_ko = []
             if opp_faint and st_["opp_left"] > 1:
                 seen = set(st_["opp_seen"])
-                opp_next = st.selectbox("상대가 다음에 낸 포켓몬", opp_cands, key=f"{k}_oppnext",
-                                        index=_idx(opp_cands, P.get("opp_next")),
-                                        format_func=lambda p: ko(p) + ("" if p in seen else
-                                                                   f" (팀 프리뷰 {game['opp_preview'].index(p) + 1}번)"))
+                opp_hz_ko, opp_next = next_chain(
+                    "opp", opp_cands, f"{k}_oppnext", "상대가 다음에 낸 포켓몬",
+                    lambda p: ko(p) + ("" if p in seen else f" (팀 프리뷰 {game['opp_preview'].index(p) + 1}번)"))
 
     # ================= 5. 자동 반영 미리보기 + 저장 =================
     if pre.notes:
@@ -579,7 +612,7 @@ def render():
     problems = []
     if opp_choice == "처음 보는 기술" and not opp_move:
         problems.append("상대가 쓴 기술을 골라 주세요.")
-    if opp_faint and st_["opp_left"] > 1 and not opp_next:
+    if opp_faint and st_["opp_left"] > 1 and not opp_next and not opp_hz_ko:
         problems.append("상대가 다음에 낸 포켓몬을 골라 주세요.")
     for p in problems:
         st.caption("⚠ " + p)
@@ -597,6 +630,10 @@ def render():
                 "my_hp": None if my_faint else int(my_hp_new), "opp_hp": None if opp_faint else int(opp_hp_new),
                 "my_status": my_status, "opp_status": opp_status, "my_faint": my_faint, "opp_faint": opp_faint,
                 "my_next": my_next, "opp_next": opp_next, "luck": luck}
+        if my_hz_ko:
+            turn["my_hazard_ko"] = my_hz_ko
+        if opp_hz_ko:
+            turn["opp_hazard_ko"] = opp_hz_ko
         if my_pivot:
             turn["my_pivot_hp"] = int(my_pivot_hp)
         if opp_pivot:

@@ -191,6 +191,26 @@ def test_hazard_damage_on_entry():
     assert [(e["mon"], e["phase"]) for e in r.entry] == [("Corviknight", "faint")]
 
 
+def test_hazard_ko_on_entry_skips_abilities():
+    f = empty_field()
+    f["my"]["stealthrock"] = True
+    sets = mk_sets(Tyranitar=("Smooth Rock", "Sand Stream"), Incineroar=("Sitrus Berry", "Intimidate"))
+    items = {"my": {n: x["item"] for n, x in sets.items()}, "opp": {}}
+    ctx = Ctx(DATA, sets, items)
+    before = {"my_active": "Tyranitar", "opp_active": "Garchomp", "my_hp": {"Tyranitar": 50, "Incineroar": 10},
+              "my_max": {"Tyranitar": 177, "Incineroar": 202}}
+    # 불꽃 타입 어흥염(HP 10, 스텔스록 1/4 = 50) → 나오자마자 기절, 위협 발동 안 함
+    r = process_turn(ctx, f, empty_vol(), items, {"turn": 1, "my": {"kind": "switch", "target": "Incineroar"},
+                                                  "opp": mv("Earthquake"), "my_faint": True}, before)
+    assert r.entry[0]["ko"] is True and "Garchomp" not in r.boosts["opp"]
+    # 기절 뒤 나왔다가 바로 기절(사용자 입력) → 그다음 포켓몬은 정상 등장
+    r = process_turn(ctx, f, empty_vol(), items, {"turn": 1, "my": mv("Crunch"), "opp": mv("Earthquake"),
+                                                  "first": "opp", "my_faint": True, "my_hazard_ko": ["Incineroar"],
+                                                  "my_next": "Tyranitar"}, {**before, "my_active": "Excadrill"})
+    assert [(e["mon"], e["ko"]) for e in r.entry] == [("Incineroar", True), ("Tyranitar", False)]
+    assert "Garchomp" not in r.boosts["opp"]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

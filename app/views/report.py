@@ -51,6 +51,9 @@ def turn_outcomes(game: dict) -> dict:
         for who, b_mon, label in (("my", me, "내"), ("opp", op, "상대")):
             if b_mon in after[f"{who}_fainted"] and b_mon not in before[f"{who}_fainted"]:
                 events.append(f"{'플레이어의' if who == 'my' else '상대'} {ko(b_mon)} 기절")
+        for who in ("my", "opp"):
+            for m in t.get(f"{who}_hazard_ko") or []:
+                events.append(f"{'플레이어의' if who == 'my' else '상대'} {ko(m)}이(가) 나오자마자 설치기술로 기절")
         if t.get("my_dragged"):
             events.append(f"플레이어의 포켓몬이 강제로 교체됨 → {ko(t['my_dragged'])}")
         if t.get("opp_dragged"):

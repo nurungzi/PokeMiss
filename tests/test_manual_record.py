@@ -227,6 +227,26 @@ def test_hazard_damage_applied_to_faint_replacement():
     assert st["my_active"] == "Kingambit" and st["my_hp"]["Kingambit"] == mx - int(mx / 16)   # 악·강철: 스텔스록 1/16
 
 
+def test_hazard_ko_chain_after_faint():
+    """기절 → 다음 포켓몬이 스텔스록으로 바로 기절 → 그다음 포켓몬이 나옴."""
+    from manual.field import empty_field
+    fld = empty_field()
+    fld["my"]["stealthrock"] = True
+    game = {**GAME, "turns": [
+        {"turn": 1, "my": {"kind": "move", "move": "Earthquake"}, "opp": {"kind": "move", "move": "Surf"},
+         "first": "opp", "my_faint": True, "my_hazard_ko": ["Kingambit"], "my_next": "Rotom-Wash",
+         "opp_hp": 50, "field_start": fld}]}
+    st = current_state(game, PARTY)
+    assert st["my_active"] == "Rotom-Wash" and {"Garchomp", "Kingambit"} <= st["my_fainted"]
+    assert st["my_hp"]["Kingambit"] == 0 and st["my_left"] == 1
+    mx = st["my_max"]["Rotom-Wash"]
+    assert st["my_hp"]["Rotom-Wash"] == mx - int(mx / 8)
+    b = parse_log(build_log(game, PARTY))
+    end = b.turns[-1].state["p1"] if len(b.turns) > 1 else None
+    log = build_log(game, PARTY)
+    assert "|faint|p1a: Kingambit" in log and "|switch|p1a: Rotom-Wash" in log
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

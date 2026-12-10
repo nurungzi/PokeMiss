@@ -191,15 +191,27 @@ def hazard_loss(ctx: Ctx, field: dict, side: str, mon: str) -> tuple[float, list
     return frac, why
 
 
+def hazard_hp(loss: float, side: str, max_hp: int) -> int:
+    """설치기술 피해량: 내 쪽은 실수치(내림), 상대 쪽은 % (반올림)."""
+    return int(max_hp * loss) if side == "my" else round(100 * loss)
+
+
 def apply_entry(ctx: Ctx, res: TurnResult, side: str, mon: str, foe_active: Optional[str], end_of_turn=False,
-                phase: str = "switch"):
-    """포켓몬이 등장할 때: 설치기술 피해, 내 특성(날씨·필드·위협), 독압정 흡수."""
+                phase: str = "switch", cur_hp: Optional[tuple] = None, ko: bool = False) -> bool:
+    """포켓몬이 등장할 때: 설치기술 피해, 내 특성(날씨·필드·위협), 독압정 흡수.
+    cur_hp=(현재 HP, 최대 HP) — 내 쪽은 실수치, 상대 쪽은 (%, 100). 설치기술로 기절하면 True (특성은 발동 안 함).
+    ko=True: 사용자가 '등장하자마자 기절'로 입력한 경우."""
     f = res.field
     if phase != "lead":
         loss, why = hazard_loss(ctx, f, side, mon)
         if loss > 0:
-            res.entry.append({"side": side, "mon": mon, "frac": loss, "phase": phase})
-            res.notes.append(f"{'내' if side == 'my' else '상대'} {mon}: {'·'.join(why)} 피해 −{round(loss * 100)}%")
+            if cur_hp is not None and not ko:
+                ko = hazard_hp(loss, side, cur_hp[1]) >= cur_hp[0]
+            res.entry.append({"side": side, "mon": mon, "frac": loss, "phase": phase, "ko": bool(ko)})
+            res.notes.append(f"{'내' if side == 'my' else '상대'} {mon}: {'·'.join(why)} 피해 −{round(loss * 100)}%"
+                             + (" → 기절" if ko else ""))
+    if ko:
+        return True
     if side == "my":
         ab = ctx.ability(side, mon)
         if ab in WEATHER_ABILITY:
@@ -219,6 +231,7 @@ def apply_entry(ctx: Ctx, res: TurnResult, side: str, mon: str, foe_active: Opti
     if f[side]["toxicspikes"] and "Poison" in ctx.types(mon) and ctx.grounded(side, mon):
         f[side]["toxicspikes"] = 0
         res.notes.append(f"{mon}이(가) {'내' if side == 'my' else '상대'} 쪽 독압정을 흡수")
+    return False
 
 
 def apply_move(ctx: Ctx, res: TurnResult, side: str, user: str, move_name: str, target: str, missed: bool,
@@ -516,9 +529,15 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
             clear_on_switch_out(res, s)
             active[s] = a["target"]
             switched_in[s] = a["target"]
+    def hp_of(s, mon):
+        if s == "my":
+            mx = (before.get("my_max") or {}).get(mon)
+            return ((before.get("my_hp") or {}).get(mon, mx), mx) if mx else None
+        return ((before.get("opp_hp") or {}).get(mon, 100), 100)
+
     for s in SIDES:
         if switched_in[s]:
-            apply_entry(ctx, res, s, switched_in[s], active[FOE[s]])
+            apply_entry(ctx, res, s, switched_in[s], active[FOE[s]], cur_hp=hp_of(s, switched_in[s]))
     # 2) 기술 (행동 순서대로)
     order = ["my", "opp"] if turn.get("first", "me") == "me" else ["opp", "my"]
     full_hp = {"my": before["my_hp"].get(active["my"], 0) >= before["my_max"].get(active["my"], 1)}
@@ -543,7 +562,7 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
             sub_before = res.vol[s].get("sub")
             clear_on_switch_out(res, s, baton_pass=baton and sub_before, shed_tail=shed)
             active[s] = a["pivot"]
-            apply_entry(ctx, res, s, a["pivot"], active[FOE[s]], phase="pivot")
+            apply_entry(ctx, res, s, a["pivot"], active[FOE[s]], phase="pivot", cur_hp=hp_of(s, a["pivot"]))
     # 앵콜 대상 기술: 맞은 쪽의 이번 턴 기술
     for s in SIDES:
         enc = v[s].get("encore")
@@ -558,7 +577,7 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
         if turn.get(f"{s}_dragged"):
             clear_on_switch_out(res, s)
             active[s] = turn[f"{s}_dragged"]
-            apply_entry(ctx, res, s, active[s], active[FOE[s]], phase="drag")
+            apply_entry(ctx, res, s, active[s], active[FOE[s]], phase="drag", cur_hp=hp_of(s, active[s]))
     # 4) 턴 끝
     statuses = {"my": turn.get("my_status"), "opp": turn.get("opp_status")}
     stayed = {s: active[s] == before[f"{s}_active"] for s in SIDES}
@@ -568,6 +587,12 @@ def process_turn(ctx: Ctx, field_start: dict, vol_start: dict, items_start: dict
         if turn.get(f"{s}_faint"):
             clear_on_switch_out(res, s)
             res.boosts[s].pop(active[s], None)
+            # 기절 뒤 나왔다가 설치기술로 바로 기절한 포켓몬 (사용자 확인)
+            for m in turn.get(f"{s}_hazard_ko") or []:
+                clear_on_switch_out(res, s)
+                active[s] = m
+                apply_entry(ctx, res, s, m, active[FOE[s]], end_of_turn=True, phase="faint", ko=True)
+                res.boosts[s].pop(m, None)
             nxt = turn.get(f"{s}_next")
             if nxt:
                 active[s] = nxt
