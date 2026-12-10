@@ -4,6 +4,7 @@ from collections import Counter
 import streamlit as st
 
 from llm.explain import PROVIDERS
+from llm.secret import get_key
 from common import NAVY, WARN, WARN_BG, bar, card, fmt_date, ko, load_games, load_settings, nav, result_badge
 
 
@@ -84,9 +85,9 @@ def render():
                     "</span></div>", unsafe_allow_html=True)
         type_bars(mistake_types(done[:10]))
         s = load_settings()
-        has_key = bool(s.get("llm_key"))
+        has_key = bool(get_key())
         card("<div class='pm-h2'>해설 방식</div>"
              f"<div><b>{'LLM 해설 (' + PROVIDERS.get(OLD.get(s.get('llm_provider'), s.get('llm_provider')), (s.get('llm_provider') or '',))[0] + ')' if has_key else '템플릿 해설'}</b></div>"
              "<div class='pm-sub'>기본은 규칙 기반 템플릿 해설이에요. 본인 API 키를 등록하면 LLM이 해설 문장을 자연스럽게 "
-             "다듬어 줘요. 키는 이 PC에만 저장돼요.</div>")
+             "다듬어 줘요. 키는 운영체제의 자격 증명 저장소에 암호화되어 보관돼요.</div>")
         st.button("API 키 등록" if not has_key else "API 키 관리", on_click=nav, args=("settings",))

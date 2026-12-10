@@ -171,11 +171,16 @@ def get_party(pid: str):
 
 
 def load_settings() -> dict:
-    return {"nickname": "나", "quick_mode": False, "auto_order": True,
-            **_read(USER_DIR / "settings.json", {})}
+    """설정 (API 키는 여기 없다 — llm.secret으로 운영체제 저장소에 따로 보관)."""
+    from llm.secret import migrate_from_settings
+    raw = _read(USER_DIR / "settings.json", {})
+    if migrate_from_settings(raw):            # 예전 버전의 평문 키를 옮기고 파일에서 지운다
+        _write(USER_DIR / "settings.json", raw)
+    return {"nickname": "나", "quick_mode": False, "auto_order": True, **raw}
 
 
 def save_settings(s: dict):
+    s = {k: v for k, v in s.items() if k != "llm_key"}   # 키는 절대 파일에 쓰지 않는다
     _write(USER_DIR / "settings.json", s)
 
 

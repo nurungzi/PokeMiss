@@ -4,3 +4,4 @@ streamlit>=1.50,<2
 numpy>=2.0
 poke-env==0.16.1
 requests>=2.31
+keyring>=24

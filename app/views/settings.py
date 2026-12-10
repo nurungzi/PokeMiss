@@ -9,6 +9,7 @@ from common import (USER_DIR, apply_theme, card, current_model, load_games, load
 THEMES = {"light": "라이트 모드", "dark": "다크 모드"}
 
 from llm.explain import PROVIDERS, LLMError, test_connection  # noqa: E402
+from llm.secret import delete_key, get_key, masked, set_key, storage_name  # noqa: E402
 
 OLD_NAMES = {"Claude (Anthropic)": "claude", "OpenAI": "openai", "Gemini": "gemini"}   # 예전 설정 파일 호환
 
@@ -21,13 +22,18 @@ def render():
     with left:
         st.markdown("<div class='pm-h2'>LLM 해설 (선택)</div>", unsafe_allow_html=True)
         card("<div class='pm-sub'>본인 API 키를 등록하면 결과 분석에서 [LLM 해설 만들기]로 템플릿 해설을 자연스러운 문장으로 "
-             "다듬을 수 있어요. 판정·추천 수·수치는 평가 모델 결과를 그대로 쓰고, LLM은 문장만 다듬어요. 키는 이 PC의 "
-             "data/user/settings.json에만 저장되고, 해설을 만들 때 선택한 제공자에게만 전송돼요.</div>")
+             "다듬을 수 있어요. 판정·추천 수·수치는 평가 모델 결과를 그대로 쓰고, LLM은 문장만 다듬어요. 키는 설정 파일이 아니라 "
+             f"<b>{storage_name()}</b>에 암호화되어 보관되고, 해설을 만들 때 선택한 제공자에게만 전송돼요. "
+             "백업 파일에도 들어가지 않아요.</div>")
         keys = list(PROVIDERS)
         saved = OLD_NAMES.get(s.get("llm_provider"), s.get("llm_provider"))
         prov = st.selectbox("제공자", keys, index=keys.index(saved) if saved in keys else 0,
                             format_func=lambda x: PROVIDERS[x][0])
-        key = st.text_input("API 키", value=s.get("llm_key", ""), type="password")
+        stored = get_key()
+        key_in = st.text_input("API 키", value="", type="password",
+                               placeholder=f"저장된 키: {masked(stored)} — 바꾸려면 새 키를 입력" if stored else "키를 입력하세요",
+                               help="저장된 키는 화면에 다시 보여 주지 않아요.")
+        key = key_in.strip() or stored
         model_default = PROVIDERS[prov][1]
         model = st.text_input("모델 이름", value=s.get("llm_model") if saved == prov and s.get("llm_model") else model_default,
                               key=f"llm_model_{prov}", help=f"비워 두면 기본 모델({model_default})을 써요.")
@@ -38,7 +44,21 @@ def render():
                 st.success(f"연결 성공 — {PROVIDERS[prov][0]} · {model or model_default}: “{out}”")
             except LLMError as e:
                 st.error(str(e))
-        st.caption("키·모델을 바꾼 뒤에는 오른쪽 아래 [설정 저장]을 눌러야 저장돼요.")
+        k1, k2 = st.columns(2)
+        if k1.button("키 저장", type="primary", disabled=not key_in.strip(), use_container_width=True):
+            ok = set_key(key_in.strip())
+            s.update({"llm_provider": prov, "llm_model": model.strip()})
+            save_settings(s)
+            if ok:
+                st.success(f"키를 {storage_name()}에 저장했어요.")
+            else:
+                st.warning("이 PC에서는 안전한 저장소를 쓸 수 없어서, 키를 파일에 쓰지 않고 앱을 켜 둔 동안만 기억해요. "
+                           "앱을 다시 켜면 키를 다시 입력해야 해요.")
+        if k2.button("키 삭제", disabled=not stored, use_container_width=True):
+            delete_key()
+            st.success("저장된 키를 지웠어요.")
+            st.rerun()
+        st.caption("제공자·모델 이름은 [키 저장] 또는 오른쪽 아래 [설정 저장]으로 저장돼요.")
 
         st.markdown("<div class='pm-h2' style='margin-top:16px'>분석 모델</div>", unsafe_allow_html=True)
         card(f"<div><b>{current_model() or '모델 없음'}</b> <span class='pm-sub'>· 항상 최신 모델로 분석해요</span></div>"
@@ -64,7 +84,7 @@ def render():
         auto = st.toggle("행동 순서 자동 제안 (교체·우선도)", value=s.get("auto_order", True))
 
         if st.button("설정 저장", type="primary"):
-            s.update({"llm_provider": prov, "llm_key": key, "llm_model": model.strip(), "nickname": nick or "나",
+            s.update({"llm_provider": prov, "llm_model": model.strip(), "nickname": nick or "나",
                       "quick_mode": quick, "auto_order": auto})
             save_settings(s)
             st.success("저장했어요.")

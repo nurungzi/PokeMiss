@@ -6,6 +6,7 @@ from common import (GREEN, NAVY_SOFT, NAVY_SOLID, ORANGE, ORANGE_BG, ORANGE_INK,
                     result_badge, save_game)
 import json
 
+from llm.secret import get_key
 from manual.record import build_log, current_state, own_sets_for
 
 
@@ -140,7 +141,7 @@ def make_llm(game: dict):
     context = {"결과": game["review"]["result"], "종료_사유": end.get("reason"),
                "내_선출": [ko(x) for x in game["picks"]], "상대_팀_프리뷰": [ko(x) for x in game["opp_preview"]],
                "경기_흐름": llm_flow(game)}
-    res = explain_game(items, summary, provider=s.get("llm_provider") or "claude", api_key=s.get("llm_key", ""),
+    res = explain_game(items, summary, provider=s.get("llm_provider") or "claude", api_key=get_key(),
                        model=s.get("llm_model") or None, context=context)
     game["llm"] = {**res.to_dict(), "review_key": _review_key(game["review"])}
     save_game(game)
@@ -211,7 +212,7 @@ def render():
     h1, h2 = st.columns([3, 2])
     h1.markdown("<div class='pm-h2'>실수 Top 3</div>", unsafe_allow_html=True)
     with h2:
-        if not settings.get("llm_key"):
+        if not get_key():
             st.caption("템플릿 해설 · 설정에서 API 키를 등록하면 LLM이 해설을 다듬어 줘요")
         else:
             if st.button("LLM 해설 다시 만들기" if llm else "LLM 해설 만들기", use_container_width=True):
