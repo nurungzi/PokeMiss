@@ -73,8 +73,25 @@ def turn_outcomes(game: dict) -> dict:
                           "결과": hp + (" · " + ", ".join(events) if events else ""),
                           "기절": [e for e in events if e.endswith("기절")],
                           "턴_시작_남은_포켓몬": f"플레이어 {before['my_left']} : 상대 {before['opp_left']}",
-                          "턴_후_남은_포켓몬": f"플레이어 {after['my_left']} : 상대 {after['opp_left']}"}
+                          "턴_후_남은_포켓몬": f"플레이어 {after['my_left']} : 상대 {after['opp_left']}",
+                          # 화면(타임라인)용 구조화 정보 — LLM에는 보내지 않는다
+                          "_ui": {"my_act": _act_text(t.get("my")), "opp_act": _act_text(t.get("opp")),
+                                  "my_mon": me, "opp_mon": op,
+                                  "my_hp": (pct(before, "my", me), pct(after, "my", me)),
+                                  "opp_hp": (pct(before, "opp", op), pct(after, "opp", op)),
+                                  "my_next": (after["my_active"], pct(after, "my", after["my_active"]))
+                                  if after["my_active"] != me else None,
+                                  "opp_next": (after["opp_active"], pct(after, "opp", after["opp_active"]))
+                                  if after["opp_active"] != op else None,
+                                  "order": ("나 먼저" if t.get("first", "me") == "me" else "상대 먼저") if both_moves
+                                  else ("교체 우선" if first else ""),
+                                  "events": [e for e in events if not e.endswith("기절")]}}
     return out
+
+
+def _public(o):
+    """LLM에 보낼 때 화면용 키(_ui)는 뺀다."""
+    return {k: v for k, v in o.items() if not k.startswith("_")} if o else o
 
 
 def outcome_sentence(o: dict) -> str:
@@ -83,6 +100,11 @@ def outcome_sentence(o: dict) -> str:
         return ""
     names = [x.replace(" 기절", "").replace("플레이어의 ", "") for x in o["기절"]]
     return f" 실제로 이 턴에 {', '.join(names)}이(가) 쓰러졌어요."
+
+
+def to_id_safe(x) -> str:
+    import re
+    return re.sub(r"[^a-z0-9]", "", str(x or "").lower())
 
 
 def _ko_json(obj):
@@ -104,8 +126,8 @@ def llm_items(game: dict) -> tuple[list, str]:
                       "template": (ko_text(" ".join(m["reasons"])) or "추천 수가 기대 가치가 더 높았어요.")
                       + outcome_sentence(outcomes.get(m["turn"])),
                       "근거": _ko_json(m.get("evidence") or {}),
-                      "이번_턴_실제_결과": outcomes.get(m["turn"]),
-                      "다음_턴_실제_결과": nxt})
+                      "이번_턴_실제_결과": _public(outcomes.get(m["turn"])),
+                      "다음_턴_실제_결과": _public(nxt)})
     return items, summary_text(r)
 
 
@@ -260,33 +282,66 @@ def render():
     thr = r["stats"].get("실수 기준값", 0.93)
     reviewed = {t["turn"]: t for t in turns}
     for rec in game["turns"]:
-        if rec["turn"] not in reviewed:   # 평가하지 않은 턴도 타임라인에 보여 준다
+        n = rec["turn"]
+        o = (outcomes.get(n) or {}).get("_ui") or {}
+        t = reviewed.get(n)
+        # 행동 (양쪽)
+        acts = (f"<div><span class='pm-sub'>나</span> <b>{ko(o.get('my_mon'))}</b> {o.get('my_act', '')}</div>"
+                f"<div><span class='pm-sub'>상대</span> <b>{ko(o.get('opp_mon'))}</b> {o.get('opp_act', '')}</div>")
+        # 결과 (순서·HP·사건)
+        def hp_line(mon, hp, nxt, unit="%"):
+            line = f"{ko(mon)} {hp[0]}→<b>{hp[1]}</b>%"
+            if nxt:
+                line += f" · {ko(nxt[0])} {nxt[1]}%"
+            return line
+        res = ""
+        if o:
+            res = (f"<div class='pm-sub'>{o['order']}</div>" if o.get("order") else "") + \
+                  f"<div>{hp_line(o['my_mon'], o['my_hp'], o.get('my_next'))}</div>" + \
+                  f"<div>{hp_line(o['opp_mon'], o['opp_hp'], o.get('opp_next'))}</div>"
+            faint = (outcomes.get(n) or {}).get("기절") or []
+            for e in faint + o.get("events", []):
+                res += f"<div class='pm-sub' style='color:{ORANGE if e in faint else PURPLE}'>{'✖' if e in faint else '🎲'} {e}</div>"
+        if t is None:
             my = rec.get("my") or {}
-            why = ("행동 못 함 (반동·기절·풀죽음 등)" if my.get("kind") in (None, "none")
-                   else "평가 모델이 판단할 수 없는 상황")
-            rows.append(f"<tr><td><b>{rec['turn']}턴</b></td><td class='pm-sub'>{why}</td><td class='pm-sub'>-</td>"
-                        f"<td class='pm-sub'>평가 제외</td></tr>")
+            why = "행동 못 함" if my.get("kind") in (None, "none") else "판단할 수 없는 상황"
+            rows.append(f"<tr><td><b>{n}턴</b><div class='pm-sub'>평가 제외</div></td><td>{acts}</td><td>{res}</td>"
+                        f"<td class='pm-sub'>{why}</td><td></td></tr>")
             continue
-        t = reviewed[rec["turn"]]
-        same = t["verdict"] in ("좋음", "무난")
+        # 추천 (모든 턴에 표시 + 같으면 다음 후보)
         color = ORANGE if t["verdict"] == "실수" else (ORANGE_SOFT if t["verdict"] == "검토" else NAVY_SOFT)
         bg = ROW_HIT if t["verdict"] == "실수" else CARD
-        luck = "".join(f"<div class='pm-sub' style='color:{PURPLE}'>🎲 {ko_text(x)}</div>" for x in t["luck"])
+        verdict_txt = t.get("severity_label") or {"좋음": "좋은 선택", "무난": "무난"}.get(t["verdict"], t["verdict"])
+        vcolor = ORANGE if t["verdict"] == "실수" else (ORANGE_SOFT if t["verdict"] == "검토" else GREEN)
+        same = to_id_safe(t["recommended"]) == to_id_safe(t["chosen"])
+        rec_html = (f"<div>{'<span class=pm-sub>추천과 같음</span> ' if same else ''}<b>{ko_text(t['recommended'])}</b></div>")
+        opts = (t.get("evidence") or {}).get("후보_행동") or []
+        mine = next((x for x in opts if "내 선택" in x.get("역할", "")), None)
+        others = sorted([x for x in opts if "내 선택" not in x.get("역할", "")], key=lambda x: -x.get("평가값_최선대비", 0))
+        if mine and others:
+            alt = others[0] if same else next((x for x in others if "추천" not in x.get("역할", "")), None)
+            if alt:
+                diff = alt["평가값_최선대비"] - mine["평가값_최선대비"]
+                rec_html += (f"<div class='pm-sub'>{'다음 후보' if same else '그 밖의 후보'}: {ko_text(alt['행동'])} "
+                             f"<span class='pm-mono'>({diff:+.2f})</span></div>")
+        if t.get("dqn_pick") and to_id_safe(t["dqn_pick"]) not in (to_id_safe(t["recommended"]), to_id_safe(t["chosen"])):
+            rec_html += f"<div class='pm-sub'>DQN 1순위: {ko_text(t['dqn_pick'])}</div>"
         hs = (t.get("evidence") or {}).get("상대_실제_행동") or {}
         if hs.get("추천_행동이_통하지_않음"):
-            luck += (f"<div class='pm-sub' style='color:{PURPLE}'>🔄 상대가 {ko(hs['교체해_들어온_포켓몬'])}(으)로 교체해서 "
-                     f"추천 수 {ko_text(hs['추천_행동의_실제_효과']['행동'])}은(는) 통하지 않았을 거예요</div>")
-        rows.append(f"<tr style='background:{bg}'><td><b>{t['turn']}턴</b></td>"
-                    f"<td>{ko(t['my_active'])} — {ko_text(t['chosen'])}{luck}</td>"
-                    f"<td>{'같음' if same else ko_text(t['recommended'])}</td>"
-                    f"<td style='width:30%'><div style='display:flex;gap:8px;align-items:center'>"
-                    f"<span class='pm-mono' style='width:42px'>{t['severity']:.2f}</span>{bar(t['severity'], max_gap, color)}"
+            rec_html += (f"<div class='pm-sub' style='color:{PURPLE}'>🔄 상대가 {ko(hs['교체해_들어온_포켓몬'])}(으)로 교체해서 "
+                         f"추천 수는 통하지 않았을 거예요</div>")
+        rows.append(f"<tr style='background:{bg}'><td><b>{n}턴</b>"
+                    f"<div style='color:{vcolor};font-size:.8rem;font-weight:700'>{verdict_txt}</div></td>"
+                    f"<td>{acts}</td><td>{res}</td><td>{rec_html}</td>"
+                    f"<td style='width:16%'><div style='display:flex;gap:6px;align-items:center'>"
+                    f"<span class='pm-mono' style='width:36px'>{t['severity']:.2f}</span>{bar(t['severity'], max_gap, color)}"
                     f"</div></td></tr>")
-    card("<table class='pm-table'><tr><th>턴</th><th>내 선택</th><th>추천 행동</th><th>가치 차이</th></tr>"
+    card("<table class='pm-table'><tr><th>턴</th><th>행동</th><th>결과 (순서 · HP)</th><th>추천 행동</th><th>가치 차이</th></tr>"
          + "".join(rows) + "</table>"
          f"<div class='pm-note'>결정적인 실수: 휴리스틱과 DQN이 모두 다른 수를 추천하고 가치 차이가 {thr:.2f} 이상 · "
          "아쉬운 선택: 한쪽만 다른 수를 추천했거나 평가 모델이 효과를 충분히 반영하지 못하는 기술 · "
-         "교체 관련 판정은 기준이 1.5배예요.</div>")
+         "교체 관련 판정은 기준이 1.5배예요. · 후보 옆 숫자는 내 선택 대비 평가값 차이 (+면 그 후보가 더 좋다고 본 것). "
+         "HP는 턴 시작→턴 후 %, '·' 뒤는 새로 나온 포켓몬이에요.</div>")
 
     # ---- 종합 코멘트 ----
     tmpl_summary = summary_text(r)
