@@ -201,8 +201,7 @@ def render():
     with h2:
         b1, b2 = st.columns(2)
         if b1.button("기록 수정", use_container_width=True):
-            game["status"] = "in_progress"
-            game["end"] = None
+            game["status"] = "in_progress"           # 종료 정보는 남겨 두고, 턴을 안 바꾸면 바로 다시 분석할 수 있게
             save_game(game)
             nav("turn", game_id=game["id"])
             st.rerun()
