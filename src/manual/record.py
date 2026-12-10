@@ -353,6 +353,19 @@ def suggest_order(my_act: dict, opp_act: dict, data: Optional[ChampionsData] = N
     return "me" if pm > po else "opp"
 
 
+def preview_turn(game: dict, party: dict, turn: dict, state: dict, data: Optional[ChampionsData] = None,
+                 field_start: Optional[dict] = None, vol_start: Optional[dict] = None, items_start: Optional[dict] = None):
+    """입력 중인 턴의 자동 처리 결과 (화면 미리보기·기본값용). state는 턴 시작 시점 current_state."""
+    from manual.field import Ctx, process_turn
+    data = data or default_data()
+    by_name = {s["species"]: s for s in party["sets"] if s.get("species")}
+    items = items_start or state["items"]
+    ctx = Ctx(data, by_name, items)
+    before = {"my_active": state["my_active"], "opp_active": state["opp_active"], "my_hp": state["my_hp"],
+              "my_max": state["my_max"]}
+    return process_turn(ctx, field_start or state["field"], vol_start or state["vol"], items, turn, before)
+
+
 def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None) -> dict:
     """지금까지의 기록으로 현재 활성 포켓몬·HP·상태를 계산한다 (턴 기록 화면 상단 카드용)."""
     data = data or default_data()
@@ -364,9 +377,32 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
           "opp_seen": [game.get("opp_lead")] if game.get("opp_lead") else [], "opp_moves": {},
           "my_mega": None, "opp_mega": None, "weather": None,
           "my_boosts": {}, "opp_boosts": {}}   # 포켓몬별 현재 랭크 (교체·기절하면 초기화, 바톤터치는 넘겨줌)
+    # 필드·지속 효과·도구 (자동 처리 규칙: manual/field.py)
+    from manual.field import Ctx, initial_state, process_turn
+    items0 = {"my": {n: (by_name[n].get("item") or None) for n in game["picks"] if n in by_name}, "opp": {}}
+    ctx = Ctx(data, by_name, items0)
+    res0 = initial_state(game, ctx)
+    field, vol, items = res0.field, res0.vol, res0.items
+    st["turn_start"] = {}                     # {턴: (필드, 지속 효과, 도구)} 턴 시작 시점 — 평가에 쓴다
+    st["sleep"] = {"my": {}, "opp": {}}       # 잠든 턴 수
+    st["my_last_move"] = {}
     for t in game.get("turns", []):
+        fs = t.get("field_start") or field     # 사용자가 필드 바에서 고친 턴 시작 상태가 있으면 그것
+        vs = t.get("vol_start") or vol
+        its = {"my": {**items["my"], **((t.get("items_start") or {}).get("my") or {})},
+               "opp": {**items["opp"], **((t.get("items_start") or {}).get("opp") or {})}}
+        st["turn_start"][t["turn"]] = (fs, vs, its)
+        before = {"my_active": st["my_active"], "opp_active": st["opp_active"], "my_hp": dict(st["my_hp"]),
+                  "my_max": max_hp}
+        res = process_turn(ctx, fs, vs, its, t, before)
+        field, vol, items = res.field, res.vol, res.items
+        ma = t.get("my") or {}
+        if ma.get("kind") == "move" and ma.get("move"):
+            st["my_last_move"][st["my_active"]] = ma["move"]      # 구애 계열 고정 기술 (교체하면 초기화)
         for who, side_act in (("my", t.get("my") or {}), ("opp", t.get("opp") or {})):
             if side_act.get("kind") == "switch" and side_act.get("target"):
+                if who == "my":
+                    st["my_last_move"].pop(st["my_active"], None)
                 st[f"{who}_boosts"].pop(st[f"{who}_active"], None)
                 st[f"{who}_active"] = side_act["target"]
                 if who == "opp" and side_act["target"] not in st["opp_seen"]:
@@ -389,6 +425,7 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                     st[f"{who}_hp"][out] = int(php)
                     if int(php) == 0:
                         st[f"{who}_fainted"].add(out)
+                st["my_last_move"].pop(out, None) if who == "my" else None
                 st[f"{who}_active"] = side_act["pivot"]
                 if who == "opp" and side_act["pivot"] not in st["opp_seen"]:
                     st["opp_seen"].append(side_act["pivot"])
@@ -401,6 +438,7 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
                     st[f"{who}_hp"][out] = int(dhp)
                     if int(dhp) == 0:
                         st[f"{who}_fainted"].add(out)
+                st["my_last_move"].pop(out, None) if who == "my" else None
                 st[f"{who}_active"] = t[f"{who}_dragged"]
                 if who == "opp" and t["opp_dragged"] not in st["opp_seen"]:
                     st["opp_seen"].append(t["opp_dragged"])
@@ -424,12 +462,28 @@ def current_state(game: dict, party: dict, data: Optional[ChampionsData] = None)
             st["opp_hp"][o] = int(t["opp_hp"])
         st["my_status"][a] = t.get("my_status")
         st["opp_status"][o] = t.get("opp_status")
+        # 상대 도구 확정: 드러난 도구, 메가스톤
+        if t.get("opp_item"):
+            items["opp"][o] = t["opp_item"]
+        oa = t.get("opp") or {}
+        if oa.get("mega"):
+            form = oa.get("mega_form") or next((k for k, v in data.species.items() if v.get("isMega")
+                                                 and to_id(v.get("baseSpecies")) == to_id(o)), None)
+            req = (data.species.get(to_id(form)) or {}).get("requiredItem") if form else None
+            if req:
+                items["opp"][st["opp_active"]] = req
+        for who, mon in (("my", a), ("opp", o)):
+            if st[f"{who}_status"].get(mon) == "slp":
+                st["sleep"][who][mon] = st["sleep"][who].get(mon, 0) + 1
+            else:
+                st["sleep"][who].pop(mon, None)
         if t.get("my_next"):
             st["my_active"] = t["my_next"]
         if t.get("opp_next"):
             st["opp_active"] = t["opp_next"]
             if t["opp_next"] not in st["opp_seen"]:
                 st["opp_seen"].append(t["opp_next"])
+    st["field"], st["vol"], st["items"] = field, vol, items
     st["my_left"] = sum(1 for n in game["picks"] if n not in st["my_fainted"])
     st["opp_left"] = 3 - len(st["opp_fainted"])
     return st
