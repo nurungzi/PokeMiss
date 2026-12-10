@@ -78,6 +78,10 @@ class ViewBattle:
     _opponent_used_mega_evolve: bool
     force_switch: bool = False
     trapped: bool = False
+    fields: dict = field(default_factory=dict)
+
+
+_WEATHER_NAMES = {"sun": "SUNNYDAY", "rain": "RAINDANCE", "sand": "SANDSTORM", "snow": "SNOW"}
 
 
 def _cond_name(text: str) -> str:
@@ -93,10 +97,14 @@ def _species_key(name: str, data: ChampionsData) -> Optional[str]:
 
 
 class ReplayViewBuilder:
-    def __init__(self, battle: ParsedBattle, data: Optional[ChampionsData] = None, own_sets: Optional[dict] = None):
+    def __init__(self, battle: ParsedBattle, data: Optional[ChampionsData] = None, own_sets: Optional[dict] = None,
+                 extras: Optional[dict] = None):
         """own_sets: 수동 입력처럼 내 파티를 정확히 알 때 {side: {"picks": [종 이름...], "sets": {기본 종 ID: 세트}}}
         세트 = {"moves": [기술 이름 4개], "item": 도구, "ability": 특성, "sp": 능력 포인트, "nature": 성격}"""
         self.b = battle
+        # extras: 수동 기록에서 계산한 턴 시작 시점 상태 {턴: {"field", "vol", "items"}} (manual.field 형식)
+        #   로그에 없는 필드·설치기술·순풍·도발·앵콜·도구 소모를 평가에 반영한다
+        self.extras = extras or {}
         self.data = data or default_data()
         self.own_sets = own_sets or {}
         # 경기 전체에서 드러난 정보 (사후 정보)
@@ -216,15 +224,88 @@ class ReplayViewBuilder:
         weather = {}
         if t.state.get("weather"):
             weather[_Named(t.state["weather"].upper().replace(" ", ""))] = 0
+        my_sc = {_Named(_cond_name(c)): 0 for c in me_state.conditions}
+        op_sc = {_Named(_cond_name(c)): 0 for c in op_state.conditions}
+        fields = {}
+        ex = self.extras.get(t.turn)
+        if ex:
+            weather, fields, my_sc, op_sc = self._apply_field(ex.get("field") or {}, side)
+            available = self._apply_restrictions(available, (ex.get("vol") or {}).get("my") or {}, me)
+            self._apply_items(ex.get("items") or {}, team, opp_team)
+            if available is None:
+                return None
         return ViewBattle(
             battle_tag=f"replay-{side}-{t.turn}", turn=t.turn, active_pokemon=me, opponent_active_pokemon=opp,
             team=team, opponent_team=opp_team, available_moves=available,
             available_switches=[v for v in team.values() if not v.active and not v.fainted],
             can_mega_evolve=can_mega, weather=weather,
-            side_conditions={_Named(_cond_name(c)): 0 for c in me_state.conditions},
-            opponent_side_conditions={_Named(_cond_name(c)): 0 for c in op_state.conditions},
+            side_conditions=my_sc, opponent_side_conditions=op_sc, fields=fields,
             _opponent_used_mega_evolve=op_state.mega_used,
         )
+
+    # ---------- 수동 기록에서 온 턴 시작 상태 반영 ----------
+    @staticmethod
+    def _apply_field(fld: dict, side: str):
+        """manual.field 형식 → poke-env 이름 (weather, fields, 내 쪽 / 상대 쪽 side_conditions)."""
+        weather = {}
+        w = (fld.get("weather") or {}).get("kind") if isinstance(fld.get("weather"), dict) else fld.get("weather")
+        if w:
+            weather[_Named(_WEATHER_NAMES.get(w, w.upper()))] = 0
+        fields = {}
+        tr = (fld.get("terrain") or {}).get("kind") if isinstance(fld.get("terrain"), dict) else fld.get("terrain")
+        if tr:
+            fields[_Named(f"{tr.upper()}_TERRAIN")] = 0
+        if fld.get("trickroom"):
+            fields[_Named("TRICK_ROOM")] = 0
+
+        def conds(sd: dict) -> dict:
+            out = {}
+            for key, name in (("reflect", "REFLECT"), ("lightscreen", "LIGHT_SCREEN"),
+                              ("auroraveil", "AURORA_VEIL"), ("tailwind", "TAILWIND")):
+                if sd.get(key):
+                    out[_Named(name)] = 0
+            if sd.get("stealthrock"):
+                out[_Named("STEALTH_ROCK")] = 1
+            if sd.get("stickyweb"):
+                out[_Named("STICKY_WEB")] = 1
+            for key, name in (("spikes", "SPIKES"), ("toxicspikes", "TOXIC_SPIKES")):
+                if sd.get(key):
+                    out[_Named(name)] = int(sd[key])
+            return out
+        return weather, fields, conds(fld.get("my") or {}), conds(fld.get("opp") or {})
+
+    def _apply_restrictions(self, available: list, vol: dict, me) -> Optional[list]:
+        """도발(변화기 금지), 앵콜·역린류·모으기(그 기술만) — 쓸 수 있는 기술이 없으면 None(평가 제외)."""
+        if vol.get("recharge"):
+            return None
+        only = None
+        if vol.get("charge"):
+            only = vol["charge"]
+        elif vol.get("lock"):
+            only = vol["lock"]
+        elif isinstance(vol.get("encore"), dict) and vol["encore"].get("move"):
+            only = vol["encore"]["move"]
+        if only:
+            kept = [m for m in available if m.id == to_id(only)]
+            return kept or available
+        if vol.get("taunt"):
+            kept = [m for m in available if self.data.moves.get(m.id, {}).get("category") != "Status"]
+            return kept or None
+        return available
+
+    @staticmethod
+    def _apply_items(items: dict, team: dict, opp_team: dict):
+        """소모한 내 도구는 없음으로, 드러난 상대 도구는 채운다. items = {"my": {이름: 도구|None}, "opp": {...}}"""
+        for who, tm in (("my", team), ("opp", opp_team)):
+            cur = items.get(who) or {}
+            for key, v in tm.items():
+                name = key.split(": ", 1)[-1]
+                if name not in cur:
+                    continue
+                if who == "my":
+                    v.item = cur[name] or ""
+                elif cur[name] and not v.item:
+                    v.item = cur[name]
 
 
 def chosen_action(view: ViewBattle, t: TurnRecord, side: str) -> Optional[int]:

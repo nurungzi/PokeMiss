@@ -396,8 +396,9 @@ class Reviewer:
 
     # ---------------- 한 판 평가 ----------------
     def review(self, source, side: Optional[str] = None, player: Optional[str] = None,
-               own_sets: Optional[dict] = None) -> BattleReview:
-        """own_sets: 수동 입력 경기처럼 내 파티를 정확히 알 때 (replay_view.ReplayViewBuilder 참고)"""
+               own_sets: Optional[dict] = None, extras: Optional[dict] = None) -> BattleReview:
+        """own_sets: 수동 입력 경기처럼 내 파티를 정확히 알 때 (replay_view.ReplayViewBuilder 참고)
+        extras: 수동 기록의 턴 시작 상태 {턴: {"field", "vol", "items"}} — 필드·설치기술·도발 등 반영"""
         battle = parse_log(source)
         if side is None:
             if player:
@@ -407,7 +408,7 @@ class Reviewer:
             else:
                 side = "p1"
         foe = "p2" if side == "p1" else "p1"
-        builder = ReplayViewBuilder(battle, own_sets=own_sets)
+        builder = ReplayViewBuilder(battle, own_sets=own_sets, extras=extras)
         turns: list[TurnReview] = []
         for ti, t in enumerate(battle.turns):
             view = builder.build(t, side)

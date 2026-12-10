@@ -58,6 +58,27 @@ def test_against_showdown_simulator():
     print(f"  Showdown 시뮬레이터와 {len(vectors)}건 모두 일치")
 
 
+def test_terrain_against_showdown_simulator():
+    """필드(일렉트릭·그래스·사이코·미스트) 데미지 — tools/make_terrain_vectors.js로 만든 정답과 비교."""
+    vectors = json.loads((ROOT / "tests" / "terrain_vectors.json").read_text(encoding="utf-8"))["cases"]
+    failures = []
+    for i, c in enumerate(vectors):
+        a = cc.Mon(data=DATA, **c["attacker"])
+        d = cc.Mon(data=DATA, **c["defender"])
+        got = cc.calc_damage(a, d, c["move"], cc.Field(**c["field"]), crit=c["crit"]).rolls
+        if got != c["expected"]:
+            failures.append((i, c["attacker"]["species"], c["move"], c["defender"]["species"], c["field"], got[:2], c["expected"][:2]))
+    assert not failures, f"{len(failures)}/{len(vectors)}건 불일치, 예: {failures[:5]}"
+
+
+def test_terrain_speed_and_grounded():
+    chomp = cc.Mon("Garchomp", data=DATA)
+    base = cc.effective_speed(chomp)
+    assert cc.effective_speed(chomp, cc.Field(tailwind=True)) == base * 2
+    assert not cc.is_grounded(cc.Mon("Corviknight", data=DATA))
+    assert not cc.is_grounded(cc.Mon("Garchomp", item="Air Balloon", data=DATA))
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

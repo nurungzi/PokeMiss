@@ -184,6 +184,37 @@ Modest Nature
         assert t1.verdict in ("무난", "좋음", "검토"), t1.verdict
 
 
+def test_turn_start_extras_reach_the_evaluation():
+    """수동 기록의 필드·설치기술·도발·도구 소모가 평가용 전투 객체에 들어가는지."""
+    from replay_view import ReplayViewBuilder
+    from agents.adapter import field_for, hazard_entry, own_mon
+    from agents.heuristic import HeuristicBrain
+    from manual.field import empty_field
+    from env.champions_calc import Mon, default_data
+    fld = empty_field()
+    fld["terrain"] = {"kind": "electric", "left": 3, "src": "x", "side": "opp", "ext": False, "ask": False}
+    fld["trickroom"] = {"left": 2, "src": "x", "side": "opp"}
+    fld["my"]["stealthrock"] = True
+    fld["my"]["spikes"] = 2
+    fld["opp"]["tailwind"] = {"kind": "tailwind", "left": 2}
+    extras = {3: {"field": fld, "vol": {"my": {"taunt": 2}, "opp": {}},
+                  "items": {"my": {"Rotom-Wash": None}, "opp": {}}}}
+    b = parse_log(build_log(GAME, PARTY))
+    view = ReplayViewBuilder(b, own_sets=own_sets_for(GAME, PARTY), extras=extras).build(b.turns[2], "p1")
+    assert "willowisp" not in [m.id for m in view.available_moves]          # 도발: 변화기 금지
+    assert view.active_pokemon.item == ""                                     # 소모한 도구
+    f = field_for(view, True)
+    assert f.terrain == "electric" and f.trick_room and f.tailwind_opp and not f.tailwind_me
+    garchomp = own_mon(view.team["p1: Garchomp"], default_data())
+    loss, _ = hazard_entry(view, garchomp)
+    assert abs(loss - (1 / 16 + 1 / 6)) < 1e-9                                # 스텔스록(땅 타입이 반감) 1/16 + 압정뿌리기 2층 1/6
+    brain = HeuristicBrain(default_data())
+    fast, slow = Mon("Garchomp", sp={"spe": 32}, nature="Jolly"), Mon("Toxapex")
+    assert brain.p_opponent_first(fast, slow, 0) == 0.0
+    from env.champions_calc import Field
+    assert brain.p_opponent_first(fast, slow, 0, fld=Field(trick_room=True)) == 1.0   # 트릭룸: 느린 쪽 먼저
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

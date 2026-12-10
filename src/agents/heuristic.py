@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from statistics import mean
 from typing import Optional
@@ -28,10 +28,10 @@ if str(SRC) not in sys.path:
 from poke_env.player import Player  # noqa: E402
 
 from agents.adapter import (  # noqa: E402
-    assumed_sp, field_for, mega_species_for, opponent_mon, own_mon, species_id, speed_range,
+    assumed_sp, field_for, hazard_entry, mega_species_for, opponent_mon, own_mon, species_id, speed_range,
 )
 from env.champions_calc import (  # noqa: E402
-    ChampionsData, Field, Mon, calc_damage, default_data, effective_speed, to_id,
+    ChampionsData, Field, Mon, calc_damage, default_data, effective_speed, is_grounded, to_id,
 )
 
 # 상대 기술을 모를 때 쓰는 타입별 대표 기술 (물리, 특수)
@@ -127,26 +127,39 @@ class HeuristicBrain:
         attacks = sum(1 for m in known if self.data.moves[m]["category"] != "Status")
         return max(0.2, attacks / len(known))
 
+    # ---------------- 상태이상 ----------------
+    @staticmethod
+    def p_opponent_acts(opp: Mon) -> float:
+        """상대가 이번 턴 실제로 행동할 확률 (잠듦·얼음: 대부분 못 움직임, 마비: 1/8 확률로 못 움직임)."""
+        if opp.status in ("slp", "frz"):
+            return 0.35
+        if opp.status == "par":
+            return 7 / 8
+        return 1.0
+
     # ---------------- 행동 순서 ----------------
     def p_opponent_first(self, me: Mon, opp: Mon, move_priority: int, opp_priority: int = 0,
                          fld: Optional[Field] = None, opp_speed_known: Optional[int] = None) -> float:
         """상대가 나보다 먼저 행동할 확률 (스피드 범위가 겹치면 50%)."""
         if move_priority != opp_priority:
             return 0.0 if move_priority > opp_priority else 1.0
-        my_spe = effective_speed(me, fld)
+        fld = fld or Field()
+        my_spe = effective_speed(me, replace(fld, tailwind=fld.tailwind_me))
         if opp_speed_known is not None:
             lo = hi = opp_speed_known
         else:
             lo, hi = speed_range(opp.species, self.data)
             probe = Mon(opp.species, boosts=opp.boosts, status=opp.status, ability=opp.ability,
                         item=opp.item, data=self.data)
-            scale = effective_speed(probe, fld) / max(1, probe.stats["spe"])
+            scale = effective_speed(probe, replace(fld, tailwind=fld.tailwind_opp)) / max(1, probe.stats["spe"])
             lo, hi = int(lo * scale), int(hi * scale)
         if my_spe > hi:
-            return 0.0
-        if my_spe < lo:
-            return 1.0
-        return 0.5
+            p = 0.0
+        elif my_spe < lo:
+            p = 1.0
+        else:
+            return 0.5
+        return 1.0 - p if fld.trick_room else p        # 트릭룸: 느린 쪽이 먼저
 
     # ---------------- 기술 점수 ----------------
     def score_moves(self, me: Mon, opp: Mon, moves: list[str], fld_opp: Field, fld_me: Field,
@@ -176,6 +189,9 @@ class HeuristicBrain:
                 score += 0.02 * acc                        # 동점이면 명중률 높은 기술
                 if mid in SUCKER_MOVES:                    # 상대가 공격기를 쓸 때만 성공
                     score *= self.p_opponent_attacks(opp_known_moves)
+                if move["priority"] > 0 and fld_opp.terrain in ("psychic", "psychicterrain") and is_grounded(opp):
+                    scores[mid] = 0.0                      # 사이코필드: 땅에 있는 상대에게 선공기가 막힘
+                    continue
                 if move["priority"] > 0 and ko > 0.5:
                     score += 5                             # 마무리는 선공기로
                 if "charge" in move.get("flags", []):     # 모으는 턴이 필요한 기술 (날씨로 바로 쓰는 경우 제외)
@@ -306,8 +322,13 @@ class HeuristicPlayer(Player):
         for p in battle.available_switches:
             mine = own_mon(p, self.data)
             fld_opp, fld_me = field_for(battle, True), field_for(battle, False)
+            # 내 쪽 설치기술: 들어오면서 잃는 체력을 먼저 빼고 평가
+            loss, extra = hazard_entry(battle, mine, self.data)
+            if loss:
+                mine.hp = max(1, mine.hp - int(mine.max_hp * loss))
             score = self.brain.matchup(mine, opp, self._my_moves(p), opp_known, fld_opp, fld_me)
             score += 20 * mine.hp / max(1, mine.max_hp)  # 체력 많은 쪽 선호
+            score -= 8 * ("toxic" in extra) + 5 * ("poison" in extra) + 5 * ("web" in extra)
             if score > best_score:
                 best, best_score = p, score
         return best, best_score
@@ -341,6 +362,7 @@ class HeuristicPlayer(Player):
         # 교체 판단
         if battle.available_switches and not battle.trapped and not self._last_was_switch.get(tag):
             threat_dmg, threat_ko, _ = self.brain.best_threat(opp, me, opp_known, fld_me)
+            threat_ko *= self.brain.p_opponent_acts(opp)
             p_first = self.brain.p_opponent_first(me, opp, 0, 0, fld_me)
             _, my_ko = self.brain.expected_damage(me, opp, best_mid, fld_opp)
             danger = threat_ko > 0.6 and p_first >= 0.5 and my_ko < 0.5

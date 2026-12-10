@@ -124,11 +124,42 @@ def speed_range(species: str, data: Optional[ChampionsData] = None) -> tuple[int
 
 
 def field_for(battle, defender_is_opponent: bool) -> Field:
-    """날씨 + 방어하는 쪽의 벽."""
+    """날씨·필드·트릭룸 + 방어하는 쪽의 벽 + 양쪽 순풍."""
     weather = None
     for w in (battle.weather or {}):
         weather = w.name.lower()
+    terrain, trick_room = None, False
+    for f in (getattr(battle, "fields", None) or {}):
+        name = f.name.upper()
+        if name.endswith("_TERRAIN"):
+            terrain = name[:-len("_TERRAIN")].lower()
+        elif name == "TRICK_ROOM":
+            trick_room = True
     sides = battle.opponent_side_conditions if defender_is_opponent else battle.side_conditions
     names = {sc.name for sc in (sides or {})}
+    mine = {sc.name for sc in (battle.side_conditions or {})}
+    theirs = {sc.name for sc in (battle.opponent_side_conditions or {})}
     return Field(weather=weather, reflect="REFLECT" in names, light_screen="LIGHT_SCREEN" in names,
-                 aurora_veil="AURORA_VEIL" in names)
+                 aurora_veil="AURORA_VEIL" in names, terrain=terrain, trick_room=trick_room,
+                 tailwind_me="TAILWIND" in mine, tailwind_opp="TAILWIND" in theirs)
+
+
+def hazard_entry(battle, mon: Mon, data=None) -> tuple[float, list[str]]:
+    """내 쪽 설치기술 때문에 mon이 교체해 들어올 때 잃는 체력 비율과 추가 불이익 (독압정·끈적끈적네트)."""
+    data = data or default_data()
+    sc = {s.name: v for s, v in (battle.side_conditions or {}).items()}
+    if not sc or mon.item_id == "heavydutyboots":
+        return 0.0, []
+    magic = mon.ability_id == "magicguard"
+    grounded = mon.item_id == "ironball" or not ("Flying" in mon.types or mon.ability_id == "levitate"
+                                                 or mon.item_id == "airballoon")
+    frac, extra = 0.0, []
+    if "STEALTH_ROCK" in sc and not magic:
+        frac += data.effectiveness("Rock", mon.types) / 8
+    if "SPIKES" in sc and grounded and not magic:
+        frac += {1: 1 / 8, 2: 1 / 6}.get(int(sc["SPIKES"] or 1), 1 / 4)
+    if "TOXIC_SPIKES" in sc and grounded and not ({"Poison", "Steel"} & set(mon.types)) and not mon.status:
+        extra.append("toxic" if int(sc["TOXIC_SPIKES"] or 1) >= 2 else "poison")
+    if "STICKY_WEB" in sc and grounded:
+        extra.append("web")
+    return frac, extra

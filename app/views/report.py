@@ -15,7 +15,9 @@ def analyze(game: dict, model_name: str = None):
     model_name = model_name or current_model()
     party = game["party_snapshot"]
     log = build_log(game, party, my_name=load_settings().get("nickname") or "나")
-    r = get_reviewer(model_name).review(log, side="p1", own_sets=own_sets_for(game, party))
+    state_ = current_state(game, party)
+    extras = {turn: {"field": fs, "vol": vs, "items": its} for turn, (fs, vs, its) in state_.get("turn_start", {}).items()}
+    r = get_reviewer(model_name).review(log, side="p1", own_sets=own_sets_for(game, party), extras=extras)
     game["review"] = r.to_dict()
     game["model"] = model_name
     return game

@@ -260,6 +260,11 @@ class Field:
     reflect: bool = False               # 방어 측 리플렉터
     light_screen: bool = False          # 방어 측 빛의장막
     aurora_veil: bool = False           # 방어 측 오로라베일
+    terrain: Optional[str] = None       # electric / grassy / psychic / misty
+    trick_room: bool = False            # 트릭룸 (스피드 비교 반전)
+    tailwind: bool = False              # 스피드를 계산하는 쪽의 순풍 (effective_speed 용)
+    tailwind_me: bool = False           # 내 쪽 순풍 (행동 순서 비교용)
+    tailwind_opp: bool = False          # 상대 쪽 순풍
 
 
 _WEATHER_ALIASES = {
@@ -370,12 +375,16 @@ def _weight_bp(target_kg: float) -> int:
     return 20
 
 
-def _effective_speed(mon: Mon, weather: Optional[str]) -> int:
+def _effective_speed(mon: Mon, weather: Optional[str], terrain: Optional[str] = None,
+                     tailwind: bool = False) -> int:
     spe = boosted(mon.stats["spe"], mon.boosts.get("spe", 0))
     mods = []
     a, it = mon.ability_id, mon.item_id
     if (a == "swiftswim" and weather == "rain") or (a == "chlorophyll" and weather == "sun") or \
-            (a == "sandrush" and weather == "sand") or (a == "slushrush" and weather == "snow"):
+            (a == "sandrush" and weather == "sand") or (a == "slushrush" and weather == "snow") or \
+            (a == "surgesurfer" and terrain == "electric"):
+        mods.append(X2)
+    if tailwind:
         mods.append(X2)
     if it == "choicescarf":
         mods.append(X1_5)
@@ -387,7 +396,25 @@ def _effective_speed(mon: Mon, weather: Optional[str]) -> int:
 def effective_speed(mon: Mon, fld: Optional[Field] = None) -> int:
     """실제 행동 순서 비교에 쓰는 스피드 (랭크·마비·스카프·날씨 특성 반영)."""
     weather = _WEATHER_ALIASES.get(to_id(fld.weather)) if fld and fld.weather else None
-    return _effective_speed(mon, weather)
+    terrain = _TERRAIN_ALIASES.get(to_id(fld.terrain)) if fld and fld.terrain else None
+    return _effective_speed(mon, weather, terrain, bool(fld and fld.tailwind))
+
+
+_TERRAIN_ALIASES = {
+    "electric": "electric", "electricterrain": "electric",
+    "grassy": "grassy", "grassyterrain": "grassy",
+    "psychic": "psychic", "psychicterrain": "psychic",
+    "misty": "misty", "mistyterrain": "misty",
+}
+
+
+def is_grounded(mon: "Mon") -> bool:
+    """땅에 붙어 있는지 (필드 효과·땅 기술 대상 여부)."""
+    if mon.item_id == "ironball":
+        return True
+    if "Flying" in mon.types or mon.ability_id == "levitate" or mon.item_id == "airballoon":
+        return False
+    return True
 
 
 def calc_damage(attacker: Mon, defender: Mon, move_name: str, fld: Optional[Field] = None,
@@ -399,6 +426,7 @@ def calc_damage(attacker: Mon, defender: Mon, move_name: str, fld: Optional[Fiel
     # 구름제거·에어록 같은 날씨 무효 특성
     if {attacker.ability_id, defender.ability_id} & {"cloudnine", "airlock"}:
         weather = None
+    terrain = _TERRAIN_ALIASES.get(to_id(fld.terrain)) if fld.terrain else None
     move = data.get_move(move_name)
     mid = move["id"]
     notes: list[str] = []
@@ -428,6 +456,8 @@ def calc_damage(attacker: Mon, defender: Mon, move_name: str, fld: Optional[Fiel
         move_type, ate_boost = _ATE_ABILITIES[a_ab], True
     if mid == "weatherball" and weather:
         move_type = {"sun": "Fire", "rain": "Water", "sand": "Rock", "snow": "Ice"}[weather]
+    if mid == "terrainpulse" and terrain and is_grounded(attacker):
+        move_type = {"electric": "Electric", "grassy": "Grass", "psychic": "Psychic", "misty": "Fairy"}[terrain]
     if mid == "ragingbull":
         move_type = {"Tauros-Paldea-Combat": "Fighting", "Tauros-Paldea-Blaze": "Fire",
                      "Tauros-Paldea-Aqua": "Water"}.get(attacker.species_data["name"], move_type)
@@ -503,6 +533,10 @@ def calc_damage(attacker: Mon, defender: Mon, move_name: str, fld: Optional[Fiel
         elif mid in {"reversal", "flail"}:
             r = 48 * attacker.hp // attacker.max_hp
             bp = 200 if r <= 1 else 150 if r <= 4 else 100 if r <= 9 else 80 if r <= 16 else 40 if r <= 32 else 20
+    if mid == "terrainpulse" and terrain and is_grounded(attacker):
+        bp *= 2
+    if mid == "risingvoltage" and terrain == "electric" and is_grounded(defender):
+        bp *= 2
     if mid == "weatherball" and weather:
         bp *= 2
     if mid == "ficklebeam":
@@ -556,6 +590,21 @@ def calc_damage(attacker: Mon, defender: Mon, move_name: str, fld: Optional[Fiel
         bp_mods.append(X2)
     if mid == "venoshock" and defender.status in {"psn", "tox"}:
         bp_mods.append(X2)
+    # 필드 (Showdown 필드 onBasePower)
+    if terrain:
+        t_type = {"electric": "Electric", "grassy": "Grass", "psychic": "Psychic"}.get(terrain)
+        if t_type and move_type == t_type and is_grounded(attacker):
+            bp_mods.append(frac(5325, 4096))
+        if terrain == "grassy" and mid in {"earthquake", "bulldoze"} and is_grounded(defender):
+            bp_mods.append(X0_5)
+        if terrain == "misty" and move_type == "Dragon" and is_grounded(defender):
+            bp_mods.append(X0_5)
+        if terrain == "psychic" and mid == "expandingforce" and is_grounded(attacker):
+            bp_mods.append(X1_5)
+        if terrain == "electric" and mid == "psyblade":
+            bp_mods.append(X1_5)
+        if terrain == "misty" and mid == "mistyexplosion" and is_grounded(attacker):
+            bp_mods.append(X1_5)
     if bp_mods:
         bp = max(1, apply_mod(bp, chain(bp_mods)))
 
